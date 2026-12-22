@@ -134,6 +134,7 @@ const cap = (s) => s ? s.charAt(0).toLocaleUpperCase(LOCALE[LANG]) + s.slice(1) 
 
 /* ---------- téléphone ---------- */
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const appH = () => { const a = document.getElementById("app"); return (a && a.offsetHeight) || innerHeight; };
 const STANDALONE = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 const FRAMED = (() => { try { return self !== top; } catch (e) { return true; } })();
 const REDUCED = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -22,6 +22,13 @@
 *{box-sizing:border-box;min-width:0;margin:0}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 body{position:fixed;inset:0;background:#000;color:var(--ink);font-family:var(--text);font-size:1rem;line-height:1.42;-webkit-font-smoothing:antialiased}
+/* App installée sur iPhone : iOS 26 annonce un écran trop court, de la hauteur de la barre d'état, et coupe tout élément « fixed ».
+   La page est donc dans le flux normal et mesure tout l'écran. Dans Safari, rien ne change. */
+.ios-app{height:min(100vh,calc(100% + var(--st)));background:#1f6545}
+.ios-app.ready{background:var(--bg)}
+.ios-app body{position:relative;inset:auto;height:100%;background:none}
+.ios-app #app{position:relative;inset:auto;height:100%}
+.ios-app #splash{position:absolute}
 button,input,textarea,select{font:inherit;color:inherit;border:0;background:none;padding:0;border-radius:0}
 input,textarea,select{font-size:max(16px,1rem)}
 button,a,[role=button],.zone{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}

@@ -61,7 +61,7 @@ UI.all = () => { document.documentElement.lang = LANG; document.documentElement.
 function morph(fn, at) {
   if (!document.startViewTransition || REDUCED()) return fn();
   const v = document.startViewTransition(fn);
-  if (at) { const r = at.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); document.documentElement.classList.add("vt-circle"); v.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: 560, easing: EASE_IO, pseudoElement: "::view-transition-new(root)" })).catch(() => {}); v.finished.finally(() => document.documentElement.classList.remove("vt-circle")); }
+  if (at) { const r = at.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, appH() - y)); document.documentElement.classList.add("vt-circle"); v.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: 560, easing: EASE_IO, pseudoElement: "::view-transition-new(root)" })).catch(() => {}); v.finished.finally(() => document.documentElement.classList.remove("vt-circle")); }
 }
 const Theme = {
   get: () => { const t = S.raw("mt-theme"); return t === "dark" || t === "light" ? t : "auto"; },
@@ -85,7 +85,9 @@ document.addEventListener("input", (e) => { const t = e.target; if (t.tagName ==
 document.addEventListener("change", (e) => { const k = e.target.dataset.ch; if (k && I[k]) I[k](e.target.value, e.target); });
 document.addEventListener("focusin", (e) => { if (Kb.target && e.target !== Kb.target && e.target.matches("input,textarea")) Kb.open(e.target); });
 /* clavier iPhone : l'app se place au-dessus, sans que la page défile */
-if (window.visualViewport) { const f = () => { if (Kb.target) return; const k = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop); document.documentElement.style.setProperty("--kb", (k > 80 ? k : 0) + "px"); if (k > 80 && !FRAMED) scrollTo(0, 0); }; visualViewport.addEventListener("resize", f); visualViewport.addEventListener("scroll", f); }
+if (window.visualViewport) { const f = () => { if (Kb.target) return; const k = Math.max(0, appH() - visualViewport.height - visualViewport.pageTop); document.documentElement.style.setProperty("--kb", (k > 80 ? k : 0) + "px"); if (k > 80 && !FRAMED) scrollTo(0, 0); }; visualViewport.addEventListener("resize", f); visualViewport.addEventListener("scroll", f); }
+/* la page elle-même ne doit jamais rester décalée après une saisie, une rotation ou un retour dans l'app */
+if (navigator.standalone === true) { const top = () => { if (scrollY || scrollX) scrollTo(0, 0); }; for (const n of ["focusout", "orientationchange", "pageshow", "resize"]) addEventListener(n, () => [0, 60, 220, 420].forEach((d) => setTimeout(top, d))); document.addEventListener("visibilitychange", top); }
 
 Object.assign(A, {
   back: () => { haptic(); Nav.pop(); },

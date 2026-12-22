@@ -156,7 +156,7 @@ const UI = {
     const w = document.createElement("div"); w.className = "full " + cls; w.style.setProperty("--tone", tone); w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.innerHTML = body; $("#layers").append(w);
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
     const r = from && from.isConnected ? from.getBoundingClientRect() : null, R = r ? (parseFloat(getComputedStyle(from).borderRadius) || 20) : 40;
-    const shut = r ? `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round ${Math.min(R, 60)}px)` : `inset(100% 0 0 0 round 40px)`;
+    const shut = r ? `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, appH() - r.bottom)}px ${Math.max(0, r.left)}px round ${Math.min(R, 60)}px)` : `inset(100% 0 0 0 round 40px)`;
     Stage.n++; const k = $("#stage"); if (!REDUCED()) k.animate([{ transform: "scale(1)" }, { transform: "scale(.94)" }], { duration: 460, easing: EASE_IOS, fill: "forwards", id: "f" });
     if (REDUCED()) anim(w, [{ opacity: 0 }, { opacity: 1 }]); else { w.animate([{ clipPath: shut }, { clipPath: "inset(0 0 0 0 round 0px)" }], { duration: 480, easing: EASE_IOS, fill: "both" }).finished.then((a) => { a.cancel(); }).catch(() => {}); w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130 }); }
     w.classList.add("enter"); let closed = false;
@@ -165,7 +165,7 @@ const UI = {
       const fr = w.style.transform || "translateY(0)";
       (REDUCED() ? anim(w, [{ opacity: 1 }, { opacity: 0 }]) : L.y > 8 ? w.animate([{ transform: fr, opacity: 1 }, { transform: "translateY(100%)", opacity: 1 }], { duration: 300, easing: EASE_IOS, fill: "both" }) : w.animate([{ clipPath: "inset(0 0 0 0 round 0px)", opacity: 1 }, { clipPath: shut, opacity: 1, offset: .92 }, { clipPath: shut, opacity: 0 }], { duration: 380, easing: EASE_IOS, fill: "both" })).finished.finally(() => w.remove()); } };
     const sp = new Spring(0, (y) => { L.y = y; w.style.transform = y > .5 ? `translate3d(0,${y}px,0) scale(${1 - y / 4200})` : ""; w.style.borderRadius = y > .5 ? "44px" : ""; w.style.overflow = y > .5 ? "hidden" : ""; });
-    dragDown(w, { can: () => !w.dataset.lock, start: () => sp.hold(), move: (d) => { sp.x = Math.max(0, d); sp.on(sp.x); }, end: (v) => { if (sp.x + project(v) > innerHeight * .4) { haptic(); L.close(); } else sp.to(0, { v, d: .85 }); } });
+    dragDown(w, { can: () => !w.dataset.lock, start: () => sp.hold(), move: (d) => { sp.x = Math.max(0, d); sp.on(sp.x); }, end: (v) => { if (sp.x + project(v) > appH() * .4) { haptic(); L.close(); } else sp.to(0, { v, d: .85 }); } });
     w.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) { haptic(); L.close(); } });
     Layers.list.push(L); ready && ready(w, L.close); return L;
   },
@@ -183,7 +183,7 @@ const UI = {
   menu(from, items) {
     const r = from.getBoundingClientRect(), w = document.createElement("div"); w.className = "menu-wrap"; items = items.filter(Boolean);
     w.innerHTML = `<div class="menu" role="menu">${items.map((i, n) => `<button role="menuitem" data-i="${n}" class="${i.danger ? "danger" : ""} ${i.on ? "on" : ""}"><span>${esc(i.label)}</span>${i.on ? icon("check") : i.icon ? icon(i.icon) : i.html || ""}</button>`).join("")}</div>`;
-    $("#layers").append(w); const m = $(".menu", w), W = m.offsetWidth, H = m.offsetHeight, left = clamp(r.left + r.width / 2 - W / 2, 12, innerWidth - W - 12), up = r.bottom + H + 20 > innerHeight && r.top > H + 20, topY = up ? r.top - H - 8 : Math.min(r.bottom + 8, innerHeight - H - 20);
+    $("#layers").append(w); const m = $(".menu", w), W = m.offsetWidth, H = m.offsetHeight, left = clamp(r.left + r.width / 2 - W / 2, 12, innerWidth - W - 12), up = r.bottom + H + 20 > appH() && r.top > H + 20, topY = up ? r.top - H - 8 : Math.min(r.bottom + 8, appH() - H - 20);
     m.style.left = left + "px"; m.style.top = topY + "px"; m.style.transformOrigin = `${r.left + r.width / 2 - left}px ${up ? H : 0}px`; haptic();
     anim(m, [{ transform: "scale(.86)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 240 });
     const L = { el: w, close() { Layers.list = Layers.list.filter((x) => x !== L); anim(m, [{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.94)", opacity: 0 }], { duration: 140 }).finished.finally(() => w.remove()); } };

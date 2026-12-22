@@ -1,7 +1,7 @@
 /* AMUDDU iPhone, E.J.A. Service worker : toute l'app est copiée sur le téléphone à la première ouverture.
    Ensuite elle s'ouvre toujours depuis cette copie, même sans réseau ; une nouvelle version se télécharge en silence.
    Le nom du cache ne commence pas par « amuddu- » : le site d'origine efface les caches portant ce préfixe. */
-const CACHE = "app-amuddu-2.0.0";
+const CACHE = "app-amuddu-2.0.1";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./css/app.css", "./js/data.js", "./js/lexicon.js", "./js/icons.js", "./js/carte.js", "./js/core.js", "./js/motion.js", "./js/art.js", "./js/ui.js", "./js/screens.js", "./js/flows.js", "./js/jsqr.js", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil((async () => {

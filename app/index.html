@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- AMUDDU, votre compagnon de voyage. Version iPhone. Copyright © 2026 E.J.A. Tous droits réservés. -->
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>AMUDDU</title>
+<meta name="claude:search" content="Application de voyage AMUDDU pour iPhone, en 14 langues et hors ligne. On y montre une phrase traduite à un médecin ou à un passant, on envoie un SOS en trois appuis, on range ses dossiers et ses cartes d’hôtel, et on suit ses médicaments. Accueil illustré d’un paysage vert et or, barre d’onglets flottante. Autres noms : compagnon de voyage, carte médicale, travel companion app.">
+<meta name="description" content="Votre compagnon de voyage, hors ligne, en 14 langues.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" id="tc" content="#1f6545">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AMUDDU">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<!-- écrans de lancement, un par taille d’iPhone -->
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/375x667-2.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/414x736-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/375x812-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/390x844-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/393x852-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/402x874-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/414x896-2.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/414x896-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/428x926-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/430x932-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/440x956-3.png">
+<link rel="apple-touch-startup-image" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/420x912-3.png">
+<link rel="stylesheet" href="css/app.css">
+<script>
+/* avant le premier dessin : thème et sens de lecture, pour ne rien voir clignoter */
+try { var t = localStorage.getItem("mt-theme"), l = localStorage.getItem("medical-traveler-language"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; if (l) { document.documentElement.lang = l; document.documentElement.dir = /^(ar|ur|fa)$/.test(l) ? "rtl" : "ltr"; } } catch (e) {}
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="root">
+      <main id="tabs"></main>
+      <nav id="tabbar" aria-label="AMUDDU"></nav>
+    </div>
+    <div id="stack"></div>
+    <button id="sos" aria-label="SOS"><i></i><span>SOS</span></button>
+  </div>
+  <div id="veil"></div>
+  <div id="layers"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="fx" aria-hidden="true"></div>
+  <div id="lgbar"></div>
+</div>
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="44" fill="none" stroke="#f6f4ee" stroke-width="10"/><circle cx="60" cy="60" r="11" fill="#f2bf40"/></svg></div>
+<script src="js/data.js"></script>
+<script src="js/lexicon.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/carte.js"></script>
+<script src="js/core.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/art.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/flows.js"></script>
+</body>
+</html>

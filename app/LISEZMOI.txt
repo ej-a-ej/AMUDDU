@@ -1,0 +1,21 @@
+AMUDDU pour iPhone, version 2.0. © E.J.A.
+
+METTRE EN LIGNE (GitHub Pages)
+1. Dans le dépôt ej-a-ej/AMUDDU, ajoutez ce dossier « app » tel quel, à côté de index.html.
+2. Attendez une à deux minutes : l'app est à l'adresse https://ej-a-ej.github.io/AMUDDU/app/
+   Le site actuel ne change pas.
+
+INSTALLER SUR L'IPHONE
+1. Ouvrez cette adresse dans Safari, avec Internet, une seule fois.
+2. Touchez Partager, puis « Sur l'écran d'accueil ».
+3. Ouvrez AMUDDU depuis son icône. Elle marche ensuite en mode avion.
+
+REPRENDRE LES DONNÉES DU SITE
+L'iPhone sépare les données de Safari et celles de l'app installée.
+Sur le site : « Faire une sauvegarde ». Dans l'app : Mon espace > Réglages > « Restaurer une sauvegarde ».
+
+PUBLIER UNE NOUVELLE VERSION
+Changez le numéro de CACHE dans sw.js (par exemple app-amuddu-2.0.1), sinon les téléphones gardent l'ancienne copie.
+
+LICENCES
+Icônes : Phosphor (MIT). Lecture des QR codes : jsQR (Apache 2.0).

@@ -1,7 +1,20 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = window.AMU_DATA, X = window.AMU_LEX, VERSION = "2.0";
+const D = AMU.base, VERSION = "2.1";
+
+/* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
+Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, CATS: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {}, BOOKS: {}, NOTICE: {}, SHORT: {} });
+const UX = {}, OX = {};
+AMU.take = (l, p) => {
+  if (l === "afrique") { for (const k in p) Object.assign(D.LG_BUILT[k], p[k]); return; }
+  D.TX[l] = p.site; D.OT[l] = p.divers; D.NAMES[l] = p.noms; D.LOST[l] = p.perdu; D.CATS[l] = p.cats; D.TYPES[l] = p.types; D.NUMS[l] = p.nums; D.INT[l] = p.autre; D.Q[l] = p.q; D.BOOKS[l] = p.livre;
+  if (p.notice) D.NOTICE[l] = p.notice; if (p.court) D.SHORT[l] = p.court; UX[l] = p.ui; OX[l] = p.rep;
+};
+for (const l in AMU.packs) AMU.take(l, AMU.packs[l]);
+const has = (l) => l === "afrique" ? !!AMU.packs.afrique : !!D.TX[l];
+/* rend une promesse ; sans réseau ni copie, l'app reste en anglais au lieu de se bloquer */
+const need = (...ls) => Promise.all(ls.filter((l) => l && !has(l)).map((l) => AMU.load("js/lang/" + l + ".js")));
 
 /* ---------- petits outils ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -10,7 +23,9 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const icon = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${window.AMU_ICONS[n] || ""}</svg>`;
+/* rapproche les mots sans tenir compte des accents ni des signes, dans toutes les écritures */
+const norm = (v) => String(v ?? "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[’'`´·.,;:!?¿¡()\-_/]/g, " ").replace(/\s+/g, " ").trim();
+const icon = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${AMU.icons[n] || ""}</svg>`;
 /* date locale (jamais UTC : après minuit, le jour doit déjà avoir changé) */
 const ymd = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const hm = (d = new Date()) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
@@ -80,6 +95,8 @@ async function exifGps(file) {
 /* ---------- langues ---------- */
 const LANGS = D.LANGS, RTL = ["ar", "ur", "fa"];
 const LOCALE = { fr: "fr-FR", en: "en-GB", es: "es-ES", ar: "ar", ur: "ur-PK", fa: "fa-IR", zh: "zh-CN", tr: "tr-TR", sw: "sw-KE", pt: "pt-BR", de: "de-DE", ja: "ja-JP", am: "am-ET", ru: "ru-RU" };
+/* code international d'une langue : les lecteurs d'écran et les traducteurs le comprennent */
+const TAGS = { "x-shi-tfng": "shi-Tfng", "x-shi-latn": "shi-Latn", "x-hau": "ha", "x-ful": "ff", "x-wol": "wo", "x-bam": "bm", "x-lin": "ln", "x-som": "so", "x-tir": "ti", "x-yor": "yo", "x-orm": "om" }, tagOf = (c) => TAGS[c] || (c.startsWith("x-") ? "" : c);
 const dirOf = (l) => RTL.includes(l) ? "rtl" : "ltr";
 let LANG = S.raw("medical-traveler-language");
 const LANG_CHOSEN = LANGS.includes(LANG);
@@ -102,34 +119,33 @@ const LG = {
 };
 LG.load();
 /* les textes d'origine portent des émojis : l'app dessine ses propres icônes */
-const clean = (s) => String(s ?? "").replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, (m) => /[©®™]/.test(m) ? m : "").replace(/^[^\p{L}\p{N}«“"„¿¡(（「『《【]+/u, "").replace(/[\s—–▸▾▲💚🎮\u{1F5FA}\uFE0F→]+$/u, "").trim();
+const clean = (s) => String(s ?? "").replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, (m) => /[©®™]/.test(m) ? m : "").replace(/^[^\p{L}\p{N}{«“"„¿¡(（「『《【]+/u, "").replace(/[\s—–▸▾▲💚🎮\u{1F5FA}\uFE0F→]+$/u, "").trim();
+/* en français, pas de ligne qui commence par « ? » ou « : » */
+const nb = (s, l = LANG) => l === "fr" ? String(s).replace(/ (?=[:;?!»])/g, "\u00a0").replace(/« /g, "«\u00a0") : s;
 function tr(base, shown) {
   const c = clean(base), m = LG.cache.map; let v = m[c] ?? m[String(base).trim()];
-  v = v !== undefined ? clean(v) : clean(shown ?? base);
+  v = nb(v !== undefined ? clean(v) : clean(shown ?? base));
   if (LG.cache.edit) LG.cache.rev.set(v, c);
   return v;
 }
-const T = (k, n) => { const b = (D.TX[LANG] || {})[k] ?? D.TX.en[k] ?? k, p = LG.cache.built; return tr(b, p && p.t[k]).replace("{n}", n ?? ""); };
-const UK = X.uKeys.split("|"), UX = {}; for (const l in X.u) UX[l] = X.u[l].split("|");
-const U = (k, n) => { const i = UK.indexOf(k); if (i < 0) return k; const b = LG.cache.built; return tr((UX[LANG] || UX.en)[i], k === "tagline" && b ? b.t.tagline : undefined).replace("{n}", n ?? ""); };
-const N = (i) => { const b = LG.cache.built; return tr((D.NAMES[LANG] || D.NAMES.en)[i], b && b.n[i]); };
+const T = (k, n) => { const b = (D.TX[LANG] || {})[k] ?? D.TX.en[k] ?? k, p = LG.cache.built; return tr(b, p && p.t && p.t[k]).replace("{n}", n ?? ""); };
+const U = (k, n) => { const b = LG.cache.built, x = (UX[LANG] || UX.en)[k] ?? UX.en[k] ?? k; return tr(x, k === "tagline" && b && b.t ? b.t.tagline : undefined).replace("{n}", n ?? ""); };
+const N = (i) => { const b = LG.cache.built; return tr((D.NAMES[LANG] || D.NAMES.en)[i], b && b.n && b.n[i]); };
+/* un texte dans la langue de l'autre personne */
+const Tl = (k, l) => nb(clean((D.TX[l] || D.TX.en)[k]), l), Ul = (k, l) => nb((UX[l] || UX.en)[k] ?? UX.en[k], l);
 const O = (i) => tr((D.OT[LANG] || D.OT.en)[i]);
 /* questionnaire médical : questions et réponses dans n'importe laquelle des 14 langues */
-const QK = []; D.SECTIONS.forEach((s) => QK.push("sec." + s.id)); D.SECTIONS.forEach((s) => s.q.forEach((q) => QK.push("q." + s.id + "." + q.k)));
-for (const l in X.q) { const a = X.q[l].split("|"); D.Q[l] = {}; QK.forEach((k, i) => { D.Q[l][k] = a[i]; }); }
-for (const l in X.mtc) { const a = X.mtc[l].split("|"), s = D.SECTIONS.find((x) => x.id === "mtc"); D.Q[l]["sec.mtc"] = a[0]; s.q.forEach((q, i) => { D.Q[l]["q.mtc." + q.k] = a[i + 1]; }); }
 const Q = (k, l = LANG) => (D.Q[l] || {})[k] || D.Q.en[k] || k;
-const OFR = X.optFr.split("|"), OX = {}; for (const l in X.opt) OX[l] = X.opt[l].split("|");
-const optT = (o, l = LANG) => { if (l === "fr") return o; const i = OFR.indexOf(X.optVar[o] || o); return i < 0 ? o : (OX[l] || OX.en)[i]; };
+const optT = (o, l = LANG) => { if (l === "fr") return o; const i = D.OPT_FR.indexOf(D.OPT_VAR[o] || o); return i < 0 ? o : (OX[l] || OX.en)[i]; };
 const needsDetail = (o) => /préciser|semaines\)/.test(o);
-const typeName = (t) => tr((D.CARD_TYPES[t] || D.CARD_TYPES.other)[LANG] || (D.CARD_TYPES[t] || D.CARD_TYPES.other).en);
-const catName = (k) => { const i = Object.keys(D.CAT).indexOf(k); return tr(LANG === "fr" ? D.CAT[k][0] : D.CATN[LANG] ? D.CATN[LANG][i] : D.CAT_EN[k]); };
-const NUMS = { guide: "Guide|Guide|Guía|Guia|Reiseleiter|Rehber|مرشد|راهنما|گائیڈ|Гид|导游|ガイド|Kiongozi|አስጎብኚ", family: "Famille|Family|Familia|Família|Familie|Aile|العائلة|خانواده|خاندان|Семья|家人|家族|Familia|ቤተሰብ" };
-const LORD = ["fr", "en", "es", "pt", "de", "tr", "ar", "fa", "ur", "ru", "zh", "ja", "sw", "am"];
-const numLabel = (n) => n.label === "other" && n.label2 ? n.label2 : NUMS[n.label] ? tr(NUMS[n.label].split("|")[LORD.indexOf(LANG)]) : n.label === "hotel" ? typeName("hotel").split(/\s*[/／]\s*/)[0] : typeName("other");
-const countryName = (c) => { if (c === "INT") return tr({ fr: "Autre pays", en: "Other country", es: "Otro país", pt: "Outro país", de: "Anderes Land", tr: "Diğer ülke", ar: "بلد آخر", fa: "کشور دیگر", ur: "دوسرا ملک", ru: "Другая страна", zh: "其他国家", ja: "その他の国", sw: "Nchi nyingine", am: "ሌላ አገር" }[LANG]); try { return new Intl.DisplayNames([LOCALE[LANG]], { type: "region" }).of(c); } catch (e) { return c; } };
+const typeName = (t) => { const x = D.TYPES[LANG] || D.TYPES.en; return tr(x[t] || x.other); };
+const catName = (k) => tr((D.CATS[LANG] || D.CATS.en)[Object.keys(D.CAT).indexOf(k)]);
+const numLabel = (n) => n.label === "other" && n.label2 ? n.label2 : n.label === "guide" || n.label === "family" ? tr((D.NUMS[LANG] || D.NUMS.en)[n.label]) : n.label === "hotel" ? typeName("hotel").split(/\s*[/／]\s*/)[0] : typeName("other");
+const countryName = (c) => { if (c === "INT") return tr(D.INT[LANG] || D.INT.en); try { return new Intl.DisplayNames([LOCALE[LANG]], { type: "region" }).of(c); } catch (e) { return c; } };
 const fmtD = (d, o) => { try { return new Intl.DateTimeFormat(LOCALE[LANG], o).format(d); } catch (e) { return d.toLocaleDateString(); } };
 const fmtN = (n, k = 1) => { try { return new Intl.NumberFormat(LOCALE[LANG], { maximumFractionDigits: k }).format(n); } catch (e) { return String(n); } };
+/* « 1 jour », « 5 jours » : la bonne forme dans chaque langue */
+const fmtDays = (n) => { if (!LG.active()) try { return new Intl.NumberFormat(LOCALE[LANG], { style: "unit", unit: "day", unitDisplay: "long" }).format(n); } catch (e) {} return n + " " + O(80); };
 const cap = (s) => s ? s.charAt(0).toLocaleUpperCase(LOCALE[LANG]) + s.slice(1) : s;
 
 /* ---------- téléphone ---------- */
@@ -143,6 +159,7 @@ const REDUCED = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let hapEl = null;
 function haptic(ms = 8) {
   try {
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     if (navigator.vibrate) return navigator.vibrate(ms);
     if (!IOS) return;
     if (!hapEl) { hapEl = document.createElement("label"); hapEl.setAttribute("aria-hidden", "true"); hapEl.style.cssText = "position:fixed;left:-99px;opacity:0;pointer-events:none"; hapEl.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(hapEl); }
@@ -166,14 +183,18 @@ const Geo = {
   dist(a, b) { const R = 6371000, r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); },
   bearing(a, b) { const r = Math.PI / 180, y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r); return (Math.atan2(y, x) / r + 360) % 360; },
   fmt: (m) => m < 1000 ? fmtN(Math.round(m / 10) * 10, 0) + " m" : fmtN(m / 1000, m < 10000 ? 1 : 0) + " km",
+  /* ce qui part vers un service de carte : arrondi à une centaine de mètres */
+  round: (p) => ({ lat: +(+p.lat).toFixed(3), lon: +(+p.lon).toFixed(3) }),
   link: (la, lo) => `https://maps.google.com/?q=${la},${lo}`,
   go: (la, lo) => IOS ? `https://maps.apple.com/?daddr=${la},${lo}` : `https://www.openstreetmap.org/directions?to=${la},${lo}`
 };
 
 const digits = (n) => String(n || "").replace(/[^+0-9]/g, "");
+/* un SMS en lettres simples tient dans deux fois moins de messages : moins cher, et il passe mieux sur un réseau faible */
+const plain = (s) => String(s).replace(/[\u00a0\u202f\u2066-\u2069]/g, (c) => c < "\u2050" ? " " : "").replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, "...").replace(/[–—]/g, "-").replace(/\s?»/g, '"').replace(/«\s?/g, '"');
 /* un seul message pour tous les contacts : iPhone accepte une liste d'adresses */
 function smsUrl(nums, body) {
-  nums = [].concat(nums).map(digits).filter(Boolean); const b = encodeURIComponent(body);
+  nums = [].concat(nums).map(digits).filter(Boolean); const b = encodeURIComponent(plain(body));
   if (IOS) return nums.length > 1 ? `sms:/open?addresses=${nums.join(",")}&body=${b}` : `sms:${nums[0]}&body=${b}`;
   return `sms:${nums.join(",")}?body=${b}`;
 }
@@ -239,8 +260,23 @@ const Store = {
   folder: (id) => Store.card.folders.find((f) => f.id === id),
   fname: (f) => f.name || (f.type === "other" && f.custom) || typeName(f.type)
 };
-const country = () => S.get("k2-country", null) || D.TZ[(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } })()] || "INT";
+/* pays : celui choisi à la main, sinon celui de l'horloge du téléphone. Aucune position GPS n'est lue pour ça */
+const zoneCountry = () => { try { return D.TZ[Intl.DateTimeFormat().resolvedOptions().timeZone] || null; } catch (e) { return null; } };
+const country = () => S.get("k2-country", null) || zoneCountry() || "INT";
 const other = () => { const o = S.get("k2-other-lang", null) || S.get("k2-lost-lang", null); if (o === "libre" || LANGS.includes(o)) return o; const c = D.COUNTRY_LANG[country()] || "en"; return c === LANG ? (LANG === "en" ? "fr" : "en") : c; };
+const emNums = () => D.EMERGENCY[country()] || D.EMERGENCY.INT;
+const EMI = { ambulance: "ambulance", police: "shield-star", fire: "fire-truck", allServ: "siren" };
+
+/* services de carte : la liste est dans services.json, pour pouvoir en changer sans toucher à l'app */
+const Services = {
+  v: null,
+  async get() {
+    if (Services.v) return Services.v;
+    const d = { chercher: "https://nominatim.openstreetmap.org/search", lieux: ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"], actif: true };
+    try { const r = await fetch("services.json", { cache: "no-store" }); if (r.ok) Object.assign(d, await r.json()); } catch (e) {}
+    return Services.v = d;
+  }
+};
 
 /* ---------- racines de confiance et cartes partenaires ---------- */
 const Roots = {

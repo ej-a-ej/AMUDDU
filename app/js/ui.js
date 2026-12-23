@@ -8,42 +8,62 @@ let TAB = "home";
 const part = (k, arg) => `<div data-part="${k}"${arg !== undefined ? ` data-arg="${esc(arg)}"` : ""}>${P[k](arg)}</div>`;
 const redraw = (...ks) => ks.forEach((k) => $$(`[data-part="${k}"]`).forEach((e) => { e.innerHTML = P[k](e.dataset.arg); UI.after(e); }));
 const sec = (title, inner, extra = "") => `<section class="sec">${title ? `<div class="sec-h"><h2>${esc(title)}</h2>${extra}</div>` : ""}${inner}</section>`;
+/* un numéro se lit toujours de gauche à droite, même au milieu d'un écran en arabe */
+const esn = (x) => /^[+\d][\d\s.()/·-]{2,}$/.test(String(x)) ? `<bdi dir="ltr">${esc(x)}</bdi>` : esc(x);
 const group = (...rows) => `<div class="group">${rows.filter(Boolean).join("")}</div>`;
 const row = ({ ic, tint, label, sub, val, a, v, chev = true, danger, html, href }) => {
   const tag = href ? "a" : a ? "button" : "div";
-  return `<${tag} class="row ${danger ? "danger" : ""}" ${href ? `href="${esc(href)}"${/^http/.test(href) ? ' target="_blank" rel="noopener"' : ""}` : ""} ${a ? `data-a="${a}"` : ""} ${v !== undefined ? `data-v="${esc(v)}"` : ""}>${ic ? `<i class="tile" style="--c:${tint || "var(--tone)"}">${icon(ic)}</i>` : ""}<span class="row-t"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${val !== undefined ? `<em>${esc(val)}</em>` : ""}${html || ""}${(a || href) && chev ? icon("caret-right", "chev") : ""}</${tag}>`;
+  return `<${tag} class="row ${danger ? "danger" : ""}" ${href ? `href="${esc(href)}"${/^http/.test(href) ? ' target="_blank" rel="noopener"' : ""}` : ""} ${a ? `data-a="${a}"` : ""} ${v !== undefined ? `data-v="${esc(v)}"` : ""}>${ic ? `<i class="tile" style="--c:${tint || "var(--tone)"}">${icon(ic)}</i>` : ""}<span class="row-t"><b>${esn(label)}</b>${sub ? ` <small>${esn(sub)}</small>` : ""}</span>${val !== undefined ? `<em>${esc(val)}</em>` : ""}${html || ""}${(a || href) && chev ? icon("caret-right", "chev") : ""}</${tag}>`;
 };
 const field = ({ id, label, value = "", ph = "", type = "text", inp, ch, area, mode, cap, dis, dir = "auto" }) => `<label class="field"><span>${esc(label)}</span>${area ? `<textarea id="${id}" rows="${area}" ${inp ? `data-in="${inp}"` : ""} placeholder="${esc(ph)}" dir="${dir}" ${dis ? "disabled" : ""}>${esc(value)}</textarea>` : `<input id="${id}" type="${type}" value="${esc(value)}" ${inp ? `data-in="${inp}"` : ""} ${ch ? `data-ch="${ch}"` : ""} placeholder="${esc(ph)}" ${mode ? `inputmode="${mode}"` : ""} autocapitalize="${cap || "sentences"}" ${type === "text" ? `dir="${dir}"` : ""} ${dis ? "disabled" : ""} enterkeyhint="done">`}${kbBtn(type)}</label>`;
 const kbBtn = (type = "text") => Kb.want() && type === "text" ? `<button type="button" class="kb-b" data-a="kb" aria-label="${esc(O(21))}">${icon("keyboard")}</button>` : "";
-const toggle = (id, on, a, v) => `<button class="switch ${on ? "on" : ""}" role="switch" aria-checked="${!!on}" id="${id}" data-a="${a}" ${v !== undefined ? `data-v="${esc(v)}"` : ""}><i></i></button>`;
+const toggle = (id, on, a, label, v) => `<button class="switch ${on ? "on" : ""}" role="switch" aria-label="${esc(label)}" aria-checked="${!!on}" id="${id}" data-a="${a}" ${v !== undefined ? `data-v="${esc(v)}"` : ""}><i></i></button>`;
 const seg = (a, items, cur) => `<div class="seg" role="tablist" style="--n:${items.length};--i:${Math.max(0, items.findIndex((x) => x[0] === cur))}"><i></i>${items.map(([k, l]) => `<button role="tab" data-a="${a}" data-v="${k}" aria-selected="${k === cur}" class="${k === cur ? "on" : ""}">${l}</button>`).join("")}</div>`;
 const chip = (label, on, a, v, extra = "") => `<button class="chip ${on ? "on" : ""}" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}" ${extra}>${label}</button>`;
 const empty = (text, btn = "") => `<div class="empty">${Art.empty()}<p>${esc(text)}</p>${btn}</div>`;
 const note = (t, ic = "info") => `<p class="note">${icon(ic)}<span>${esc(t)}</span></p>`;
 const segSet = (el) => { const s = el.closest(".seg"); if (!s) return; const b = $$("button", s), i = b.indexOf(el); s.style.setProperty("--i", i); b.forEach((x) => { x.classList.toggle("on", x === el); x.setAttribute("aria-selected", x === el); }); };
 
+/* quand le téléphone n'a rien d'autre à faire */
+const idle = (f) => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 60);
+
 /* ---------- dessin d'un écran ---------- */
-UI.html = (sc, back) => `<div class="bar" style="--tone:${sc.tone || COL.green}"><div class="bar-in">${back ? `<button class="back" data-a="back" aria-label="${esc(T("home"))}">${icon("caret-left")}</button>` : ""}<span class="bar-t">${esc(sc.title)}</span></div></div>
-  <div class="scroll" data-scroll><header class="head ${sc.cls || ""}">${sc.hero || ""}<div class="head-in">${sc.kicker ? `<p class="kick">${esc(sc.kicker)}</p>` : ""}<h1>${esc(sc.big || sc.title)}</h1>${sc.sub ? `<p>${esc(sc.sub)}</p>` : ""}</div></header><div class="body stagger">${sc.body}</div></div>${sc.foot ? `<div class="foot">${sc.foot}</div>` : ""}`;
+UI.html = (sc, back) => `<div class="bar" style="--tone:${sc.bar || sc.tone || COL.green}"><div class="bar-in">${back ? `<button class="back" data-a="back" aria-label="${esc(T("home"))}">${icon("caret-left")}</button>` : ""}<span class="bar-t" aria-hidden="true">${esc(sc.title)}</span></div></div>
+  <div class="scroll" data-scroll><header class="head ${sc.hero ? "hero" : ""} ${sc.cls || ""}">${sc.hero || ""}${sc.art ? `<div class="hd-art" aria-hidden="true">${sc.art}</div>` : ""}<div class="head-in">${sc.kicker ? `<p class="kick">${esc(sc.kicker)}</p>` : ""}<h1>${esc(sc.big || sc.title)}</h1>${sc.sub ? `<p>${esc(sc.sub)}</p>` : ""}${sc.pill || ""}</div></header><div class="body stagger">${sc.body}</div></div>${sc.foot ? `<div class="foot">${sc.foot}</div>` : ""}`;
 UI.mount = (el, sc, back, keep) => {
-  const old = keep && $(".scroll", el) ? $(".scroll", el).scrollTop : 0;
-  el.style.setProperty("--tone", sc.tone || COL.green); el.innerHTML = UI.html(sc, back); el.classList.toggle("has-foot", !!sc.foot);
-  const s = $(".scroll", el), bar = $(".bar", el), hd = $(".head-in", el); s.scrollTop = old;
-  const on = () => { const y = s.scrollTop, k = clamp((y - 52) / 26, 0, 1); bar.style.setProperty("--k", k); hd.style.opacity = clamp(1 - y / (sc.hero ? 90 : 62), 0, 1); if (y < 0 && !sc.hero) hd.style.transform = `translate3d(0,${y * .5}px,0) scale(${1 - y / 1400})`; else hd.style.transform = `translate3d(0,${y * .22}px,0)`; if (sc.hero) Scene.scroll(el, y); };
-  s.addEventListener("scroll", on, { passive: true }); on(); UI.after(el); sc.after && sc.after(el);
+  const old = keep && $(".scroll", el) ? el._y || 0 : 0;
+  el.style.setProperty("--tone", sc.tone || COL.green); el.style.setProperty("--bar", sc.bar || sc.tone || COL.green); el.innerHTML = UI.html(sc, back); el.classList.toggle("has-foot", !!sc.foot);
+  const s = $(".scroll", el), bar = $(".bar", el), hd = $(".head-in", el), ha = $(".hd-art", el), hero = !!sc.hero; if (old) s.scrollTop = old; let k0 = -1;
+  const on = (at) => {
+    const y = el._y = typeof at === "number" ? at : s.scrollTop, k = clamp((y - 52) / 26, 0, 1); if (k !== k0) { bar.style.setProperty("--k", k); k0 = k; }
+    hd.style.opacity = clamp(1 - y / (hero ? 96 : 62), 0, 1);
+    hd.style.transform = y < 0 && !hero ? `translate3d(0,${y * .5}px,0) scale(${1 - y / 1400})` : `translate3d(0,${y * .22}px,0)`;
+    if (ha && !REDUCED()) ha.style.transform = `translate3d(0,${y * .34}px,0) rotate(${clamp(y, -120, 260) * .16}deg)`;
+    if (hero) Scene.scroll(el, y);
+  };
+  s.addEventListener("scroll", on, { passive: true }); on(old);
+  /* ce qui est sous l'écran se met en page juste après : l'écran s'ouvre plus vite, l'animation reste fluide */
+  clearTimeout(el._lz); el.classList.toggle("lazy", !old); if (!old) { const all = () => { clearTimeout(el._lz); el.classList.remove("lazy"); }; el._lz = setTimeout(() => idle(all), 800); ["touchstart", "wheel", "keydown", "scroll"].forEach((k) => s.addEventListener(k, all, { once: true, passive: true })); }
+  UI.after(el); sc.after && sc.after(el);
 };
 UI.draw = (l, keep) => { const sc = Screens[l.name](l.params, l); l.sc = sc; UI.mount(l.el, sc, true, keep); if (keep) l.el.classList.remove("enter"); };
 UI.after = (root) => { bindCharts(root); $$("[data-photo]", root).forEach((i) => Photos.url(i.dataset.photo).then((u) => { if (u) { i.src = u; i.classList.add("in"); } })); $$("textarea", root).forEach(grow); };
 const grow = (t) => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 420) + "px"; };
 UI.view = (t) => $(`#tabs [data-tab="${t}"]`);
 UI.refreshTab = () => { const v = UI.view(TAB); if (v) { v.classList.remove("enter"); UI.mount(v, Screens[TAB]({}), false, true); } };
+UI.seen = { home: 1 };
 UI.tab = (t, silent) => {
-  if (t === TAB && !silent) { const s = $(".scroll", UI.view(t)); s && s.scrollTo({ top: 0, behavior: "smooth" }); return; }
-  const from = UI.view(TAB), i0 = TABS.indexOf(TAB), i1 = TABS.indexOf(t), el = UI.view(t), dir = (i1 > i0 ? 1 : -1) * RS(); TAB = t; Voice.stop();
-  UI.mount(el, Screens[t]({}), false, true); el.classList.add("on", "enter");
-  if (from && from !== el) { from.classList.remove("on"); if (!silent && !REDUCED()) { el.animate([{ transform: `translate3d(${dir * 34}px,0,0)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300, easing: EASE }); } }
-  if (!REDUCED()) $$("[data-count]", el).forEach((b) => { const v = +b.dataset.count; countUp(b, v, +b.dataset.k, v * .6); });
-  setTimeout(() => el.classList.remove("enter"), 1100); UI.bar();
+  if (t === TAB && !silent) { const s = $(".scroll", UI.view(t)); s && s.scrollTo({ top: 0, behavior: REDUCED() ? "auto" : "smooth" }); return; }
+  const from = UI.view(TAB), i0 = TABS.indexOf(TAB), i1 = TABS.indexOf(t), el = UI.view(t), dir = (i1 > i0 ? 1 : -1) * RS(), first = !UI.seen[t]; TAB = t; UI.seen[t] = 1; Voice.stop();
+  el.classList.add("on", "swap"); if (from && from !== el) from.classList.remove("on"); UI.mount(el, Screens[t]({ dir: i1 > i0 ? 1 : -1 }), false, true); el.classList.toggle("enter", first);
+  if (from && from !== el) {
+    if (!silent && !REDUCED()) {
+      Scene.slide(el, dir); const go = (e, x, ms) => e && e.animate([{ transform: `translate3d(${dir * x}px,0,0)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: ms, easing: EASE });
+      go($(".head-in", el), 30, 340); if (!first) go($(".body", el), 44, 300);
+    }
+  }
+  if (first && !REDUCED()) $$("[data-count]", el).forEach((b) => { const v = +b.dataset.count; countUp(b, v, +b.dataset.k, v * .6); });
+  clearTimeout(UI.tt); UI.tt = setTimeout(() => el.classList.remove("enter", "swap"), 1200); UI.bar(); UI.sync();
 };
 /* barre d'onglets : la pastille s'étire vers l'onglet touché */
 UI.bar = (first) => {
@@ -54,8 +74,8 @@ UI.bar = (first) => {
   const L = t.offsetLeft, R = L + t.offsetWidth; if (!UI.b1) { UI.b1 = new Spring(L, go); UI.b2 = new Spring(R, () => {}); go(); return; }
   const fwd = L > UI.b1.x; UI.b1.to(L, { d: .82, r: fwd ? .46 : .26 }); UI.b2.to(R, { d: .82, r: fwd ? .26 : .46 });
 };
-UI.sync = () => { const deep = Nav.stack.some((l) => !l.gone), ong = !!S.get("k2-ong", false); document.body.classList.toggle("deep", deep); document.body.classList.toggle("ong", ong); const tone = (Nav.top() && !Nav.top().gone && Nav.top().sc.tone) || Screens.tones[TAB]; document.documentElement.style.setProperty("--top", tone); const m = $("#tc"); m && m.setAttribute("content", tone); };
-UI.all = () => { document.documentElement.lang = LANG; document.documentElement.dir = LG.dir(); TABS.forEach((t) => { const v = UI.view(t); if (t === TAB) UI.mount(v, Screens[t]({}), false, true); else v.innerHTML = ""; }); Nav.stack.forEach((l) => UI.draw(l, true)); UI.bar(true); $("#sos span").textContent = "SOS"; UI.sync(); };
+UI.sync = () => { const deep = Nav.stack.some((l) => !l.gone), ong = !!S.get("k2-ong", false); document.body.classList.toggle("deep", deep); document.body.classList.toggle("ong", ong); const top = Nav.top(), tone = (top && !top.gone && (top.sc.bar || top.sc.tone)) || Screens.tones[TAB]; document.documentElement.style.setProperty("--top", tone); const m = $("#tc"); m && m.setAttribute("content", tone); };
+UI.all = () => { document.documentElement.lang = LANG; document.documentElement.dir = LG.dir(); document.title = "AMUDDU, " + U("tagline").replace(/^./, (c) => c.toLocaleLowerCase(LOCALE[LANG])); if (UI.hold) UI.stale = true; else { TABS.forEach((t) => { const v = UI.view(t); if (t === TAB) UI.mount(v, Screens[t]({}), false, true); else v.innerHTML = ""; }); Nav.stack.forEach((l) => UI.draw(l, true)); } UI.bar(true); $("#sos span").textContent = "SOS"; UI.sync(); };
 
 /* transitions globales : langue (fondu) et thème (cercle) */
 function morph(fn, at) {
@@ -70,9 +90,10 @@ const Theme = {
   set(t, at) { morph(() => { if (t === "auto") S.del("mt-theme"); else S.put("mt-theme", t); Theme.apply(); }, at); }
 };
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", Theme.apply);
-function setLang(code) {
-  const p = LG.packs(); if (p[code] && p[code].perso) { S.set("k2-lg-on", code); LANG = LANGS.includes(p[code].base) ? p[code].base : "en"; } else { S.set("k2-lg-on", null); LANG = code; }
-  S.put("medical-traveler-language", LANG); LG.load(); Kb.lang = null; morph(() => UI.all());
+async function setLang(code) {
+  const p = LG.packs(), own = p[code] && p[code].perso, base = own ? (LANGS.includes(p[code].base) ? p[code].base : "en") : code;
+  if (!has(base) || (own && p[code].builtin && !has("afrique"))) await need(base, own && p[code].builtin ? "afrique" : null);
+  S.set("k2-lg-on", own ? code : null); LANG = base; S.put("medical-traveler-language", LANG); LG.load(); Kb.lang = null; morph(() => UI.all());
 }
 
 /* ---------- événements ---------- */
@@ -80,7 +101,12 @@ document.addEventListener("click", (e) => {
   if (LG.cache.edit && LangEdit.catch(e)) return;
   const b = e.target.closest("[data-a]"); if (!b || b.disabled) return; const f = A[b.dataset.a]; if (f) { if (b.tagName !== "A") e.preventDefault(); f(b, b.dataset.v, e); }
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const l = Layers.top(); l ? l.close() : Nav.pop(); } if ((e.key === "Enter" || e.key === " ") && e.target.closest(".zone")) { e.preventDefault(); e.target.closest(".zone").dispatchEvent(new MouseEvent("click", { bubbles: true })); } if (e.key === "Enter" && e.target.matches("input")) e.target.blur(); });
+addEventListener("keydown", (e) => { if (e.key === "Tab" || (/^Arrow/.test(e.key) && !e.target.matches("input,textarea,select"))) document.documentElement.classList.add("keys"); }, true);
+addEventListener("pointerdown", () => document.documentElement.classList.remove("keys"), true);
+/* dix secondes sans un geste : les dessins s'immobilisent, ils repartent au premier contact */
+const Calm = { at: 0, wake() { const n = Date.now(); if (n - Calm.at < 600) return; Calm.at = n; clearTimeout(Calm.t); document.body.classList.remove("calm"); Calm.t = setTimeout(() => { Calm.at = 0; document.body.classList.add("calm"); }, 10000); } };
+["pointerdown", "scroll", "keydown", "visibilitychange"].forEach((k) => addEventListener(k, Calm.wake, { passive: true, capture: true })); Calm.wake();
+document.addEventListener("keydown", (e) => { if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !e.target.matches("input,textarea,select"))) { e.preventDefault(); if (!Layers.list.length) A.find(); } if (e.key === "Escape") { const l = Layers.top(); l ? l.close() : Nav.pop(); } if ((e.key === "Enter" || e.key === " ") && e.target.closest(".zone")) { e.preventDefault(); e.target.closest(".zone").dispatchEvent(new MouseEvent("click", { bubbles: true })); } if (e.key === "Enter" && e.target.matches("input")) e.target.blur(); });
 document.addEventListener("input", (e) => { const t = e.target; if (t.tagName === "TEXTAREA") grow(t); const k = t.dataset.in; if (k && I[k]) I[k](t.value, t); });
 document.addEventListener("change", (e) => { const k = e.target.dataset.ch; if (k && I[k]) I[k](e.target.value, e.target); });
 document.addEventListener("focusin", (e) => { if (Kb.target && e.target !== Kb.target && e.target.matches("input,textarea")) Kb.open(e.target); });

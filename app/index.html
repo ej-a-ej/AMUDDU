@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-<!-- AMUDDU, votre compagnon de voyage. Version iPhone. Copyright © 2026 E.J.A. Tous droits réservés. -->
+<!-- AMUDDU, votre compagnon de voyage. Copyright © 2026 E.J.A. Tous droits réservés. -->
 <html lang="fr" dir="ltr">
 <head>
 <meta charset="utf-8">
-<title>AMUDDU</title>
-<meta name="claude:search" content="Application de voyage AMUDDU pour iPhone, en 14 langues et hors ligne. On y montre une phrase traduite à un médecin ou à un passant, on envoie un SOS en trois appuis, on range ses dossiers et ses cartes d’hôtel, et on suit ses médicaments. Accueil illustré d’un paysage vert et or, barre d’onglets flottante. Autres noms : compagnon de voyage, carte médicale, travel companion app.">
-<meta name="description" content="Votre compagnon de voyage, hors ligne, en 14 langues.">
+<title>AMUDDU, votre compagnon de voyage</title>
+<meta name="description" content="Se faire comprendre partout : montrer où on a mal, demander son chemin, prévenir ses proches. En 14 langues, hors ligne, sans compte.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<!-- sécurité : l'app ne peut charger que ses propres fichiers et ne parle qu'à ces trois services de carte -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems; media-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" id="tc" content="#1f6545">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
@@ -14,10 +16,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="AMUDDU">
-<script>if (navigator.standalone === true) document.documentElement.classList.add("ios-app");</script>
+<meta property="og:title" content="AMUDDU, votre compagnon de voyage">
+<meta property="og:description" content="Se faire comprendre partout, en 14 langues, hors ligne.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ej-a-ej.github.io/AMUDDU/app/icons/partage.jpg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="license" href="legal.html#licences-fr">
+<!-- premier dessin immédiat, sans attendre la feuille de style -->
+<style>html,body{margin:0;height:100%;background:#1f6545}#splash{position:fixed;inset:0;z-index:90;background:#1f6545;color:#fff;display:grid;place-items:center;align-content:center;gap:22px;text-align:center;font:600 17px/1.4 -apple-system,system-ui,sans-serif}#splash svg{width:120px;height:120px}#splash p,#splash button{display:none}#splash.lost p,#splash.lost button{display:block}#splash p{margin:0;max-width:280px}#splash button{border:0;border-radius:18px;background:#fff;color:#1f6545;font:inherit;padding:14px 26px}#app{visibility:hidden}</style>
+<script src="js/start.js"></script>
+<link rel="stylesheet" href="css/app.css">
+<link rel="preload" as="font" type="font/woff2" href="fonts/lexend.woff2" crossorigin>
+<link rel="preload" as="script" href="js/core.js">
+<link rel="preload" as="script" href="js/screens.js">
+<link rel="preload" as="script" href="js/flows.js">
+<link rel="preload" as="script" href="js/guide.js">
 <!-- écrans de lancement, un par taille d’iPhone -->
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/375x667-2.png">
 <link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/414x736-3.png">
@@ -31,38 +46,25 @@
 <link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/430x932-3.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/440x956-3.png">
 <link rel="apple-touch-startup-image" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/420x912-3.png">
-<link rel="stylesheet" href="css/app.css">
-<script>
-/* avant le premier dessin : thème et sens de lecture, pour ne rien voir clignoter */
-try { var t = localStorage.getItem("mt-theme"), l = localStorage.getItem("medical-traveler-language"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; if (l) { document.documentElement.lang = l; document.documentElement.dir = /^(ar|ur|fa)$/.test(l) ? "rtl" : "ltr"; } } catch (e) {}
-</script>
 </head>
 <body>
+<aside id="desk" hidden></aside>
 <div id="app">
   <div id="stage">
+    <button id="sos" aria-label="SOS"><i></i><span>SOS</span></button>
     <div id="root">
       <main id="tabs"></main>
       <nav id="tabbar" aria-label="AMUDDU"></nav>
     </div>
     <div id="stack"></div>
-    <button id="sos" aria-label="SOS"><i></i><span>SOS</span></button>
   </div>
   <div id="veil"></div>
   <div id="layers"></div>
-  <div id="toasts" aria-live="polite"></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
   <div id="fx" aria-hidden="true"></div>
   <div id="lgbar"></div>
 </div>
-<div id="splash" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="44" fill="none" stroke="#f6f4ee" stroke-width="10"/><circle cx="60" cy="60" r="11" fill="#f2bf40"/></svg></div>
-<script src="js/data.js"></script>
-<script src="js/lexicon.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/carte.js"></script>
-<script src="js/core.js"></script>
-<script src="js/motion.js"></script>
-<script src="js/art.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/screens.js"></script>
-<script src="js/flows.js"></script>
+<div id="splash"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="44" fill="none" stroke="#f6f4ee" stroke-width="10"/><circle cx="60" cy="60" r="11" fill="#f2bf40"/></svg><p>Connexion interrompue.<br>The connection was lost.</p><button id="retry" type="button">Réessayer · Retry</button></div>
+<noscript><p style="position:fixed;inset:auto 0 12%;z-index:99;color:#fff;text-align:center;font:600 17px system-ui;padding:0 30px">AMUDDU a besoin de JavaScript. · AMUDDU needs JavaScript.<br><a style="color:#f2bf40" href="legal.html">Mentions légales</a></p></noscript>
 </body>
 </html>

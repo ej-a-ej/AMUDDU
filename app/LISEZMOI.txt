@@ -1,9 +1,8 @@
-AMUDDU pour iPhone, version 2.0. © E.J.A.
+AMUDDU, l'app, version 2.1. © E.J.A.
 
-METTRE EN LIGNE (GitHub Pages)
-1. Dans le dépôt ej-a-ej/AMUDDU, ajoutez ce dossier « app » tel quel, à côté de index.html.
-2. Attendez une à deux minutes : l'app est à l'adresse https://ej-a-ej.github.io/AMUDDU/app/
-   Le site actuel ne change pas.
+ADRESSE
+https://ej-a-ej.github.io/AMUDDU/app/
+Le site d'origine, à côté, garde sa propre page.
 
 INSTALLER SUR L'IPHONE
 1. Ouvrez cette adresse dans Safari, avec Internet, une seule fois.
@@ -14,8 +13,24 @@ REPRENDRE LES DONNÉES DU SITE
 L'iPhone sépare les données de Safari et celles de l'app installée.
 Sur le site : « Faire une sauvegarde ». Dans l'app : Mon espace > Réglages > « Restaurer une sauvegarde ».
 
+OUVRIR DIRECTEMENT UN ÉCRAN (affiche, QR code, étiquette NFC)
+Ajoutez à l'adresse : ?go=sos  ?go=lost  ?go=hurt  ?go=free  ?go=care  ?go=id
+
+INFORMATIONS LÉGALES
+legal.html contient les mentions légales et la confidentialité, en français et en anglais. L'app lit ce même fichier.
+L'éditeur doit y ajouter ses coordonnées complètes (sections « mentions-fr » et « mentions-en »).
+
+RECHERCHE DE SOINS
+services.json donne les adresses des services OpenStreetMap. Mettez "actif": false pour couper la recherche
+sans publier une nouvelle version. Nominatim accepte une demande par seconde pour tous les utilisateurs réunis :
+si l'app devient très utilisée, il faudra un service dédié.
+Règles : https://operations.osmfoundation.org/policies/nominatim/
+
 PUBLIER UNE NOUVELLE VERSION
-Changez le numéro de CACHE dans sw.js (par exemple app-amuddu-2.0.1), sinon les téléphones gardent l'ancienne copie.
+Changez VERSION dans sw.js (par exemple 2.1.1), sinon les téléphones gardent l'ancienne copie.
+
+LANGUES
+js/lang/<code>.js : un fichier par langue, chargé seulement quand on en a besoin.
 
 LICENCES
-Icônes : Phosphor (MIT). Lecture des QR codes : jsQR (Apache 2.0).
+licences.txt : Phosphor (MIT), Lexend (SIL OFL 1.1), jsQR (Apache 2.0). Lieux de soins : © contributeurs OpenStreetMap (ODbL).

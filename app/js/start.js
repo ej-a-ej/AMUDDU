@@ -30,7 +30,10 @@
   var core = ["js/icons.js", "js/carte.js", "js/core.js", "js/motion.js", "js/art.js", "js/ui.js", "js/screens.js", "js/flows.js", "js/guide.js"], left = core.length + first.length;
   /* réseau coupé pendant la première ouverture : on propose de réessayer au lieu de rester sur le logo */
   function lost() { var s = doc.getElementById("splash"); if (s && !window.AMU_READY) s.classList.add("lost"); }
-  first.concat(core).forEach(function (f) { AMU.load(f).then(function (ok) { left--; if (!ok && first.indexOf(f) !== 1) lost(); }); });
+  function get(f) { AMU.load(f).then(function (ok) { left--; if (!ok && first.indexOf(f) !== 1) lost(); }); }
+  /* les textes tout de suite ; l'app seulement quand la page est complète : déjà copiée sur le téléphone, elle pourrait la devancer et ne rien trouver à dessiner */
+  first.forEach(get);
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", function () { core.forEach(get); }); else core.forEach(get);
   setTimeout(lost, 20000);
   doc.addEventListener("click", function (e) { if (e.target && e.target.id === "retry") location.reload(); });
 })();

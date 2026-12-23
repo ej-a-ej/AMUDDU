@@ -1,8 +1,9 @@
 {
   "name": "AMUDDU",
   "short_name": "AMUDDU",
-  "description": "Votre compagnon de voyage, hors ligne, en 14 langues. © E.J.A.",
+  "description": "Se faire comprendre partout, hors ligne, en 14 langues. © E.J.A.",
   "lang": "fr",
+  "dir": "auto",
   "start_url": "./",
   "scope": "./",
   "id": "./",
@@ -15,5 +16,11 @@
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "SOS", "url": "./?go=sos" },
+    { "name": "Je suis perdu·e", "url": "./?go=lost" },
+    { "name": "Où j’ai mal", "url": "./?go=hurt" },
+    { "name": "Page libre", "url": "./?go=free" }
   ]
 }

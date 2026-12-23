@@ -535,6 +535,18 @@ AMU.lang("de", {
    "meine Botschaft"
   ]
  ],
+ "chemin": [
+  "Bitte zeigen Sie mir den Weg, Schritt für Schritt",
+  "Links",
+  "Geradeaus",
+  "Rechts",
+  "Umkehren",
+  "Taxi",
+  "Bus",
+  "Zug",
+  "Ich bringe Sie hin",
+  "Ich weiß es nicht"
+ ],
  "cats": [
   "Restaurants",
   "Freizeit",

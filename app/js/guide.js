@@ -174,7 +174,7 @@ const Desk = () => {
   /* raccourcis : ?go=sos, lost, hurt, free, care, id (affiche, étiquette NFC, appui long sur l'icône) */
   const G = { sos: () => A.sos($("#sos")), lost: () => A.lost(), hurt: () => A.hurt(), free: () => A.free($(".t-free")), care: () => A.care(), id: () => A.idshow() }; if (G[go]) { try { history.replaceState(null, "", location.pathname); } catch (e) {} setTimeout(G[go], 260); }
   const hash = () => { if (location.hash.startsWith("#K1.")) { const t = location.hash.slice(1); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} addCard(t); } }; addEventListener("hashchange", hash); setTimeout(hash, 900);
-  Cards.refresh().then(() => { if (Store.cards.length) redraw("wallet", "arch"); });
+  Way.get(); Cards.refresh().then(() => { if (Store.cards.length) redraw("wallet", "arch"); });
   let day = ymd(), when = Scene.when(), zone = zoneCountry(); const wake = () => { if (document.hidden) return; if (ymd() !== day || Scene.when() !== when || zoneCountry() !== zone) { day = ymd(); when = Scene.when(); zone = zoneCountry(); need(other()).then(() => { if (!Nav.stack.length && !Layers.list.length && TAB === "home") UI.refreshTab(); }); } }; document.addEventListener("visibilitychange", wake); setInterval(wake, 60000);
   if ("serviceWorker" in navigator && !FRAMED && /^https?:$/.test(location.protocol)) {
     const had = !!navigator.serviceWorker.controller;

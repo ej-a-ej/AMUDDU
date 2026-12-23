@@ -535,6 +535,18 @@ AMU.lang("es", {
    "mi embajada"
   ]
  ],
+ "chemin": [
+  "Muéstreme el camino, paso a paso",
+  "A la izquierda",
+  "Todo recto",
+  "A la derecha",
+  "Media vuelta",
+  "Taxi",
+  "Autobús",
+  "Tren",
+  "Le acompaño",
+  "No lo sé"
+ ],
  "cats": [
   "Restaurantes",
   "Ocio",

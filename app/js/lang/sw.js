@@ -535,6 +535,18 @@ AMU.lang("sw", {
    "ubalozi wangu"
   ]
  ],
+ "chemin": [
+  "Tafadhali nionyeshe njia, hatua kwa hatua",
+  "Kushoto",
+  "Moja kwa moja",
+  "Kulia",
+  "Rudi nyuma",
+  "Teksi",
+  "Basi",
+  "Treni",
+  "Nitakupeleka",
+  "Sijui"
+ ],
  "cats": [
   "Migahawa",
   "Burudani",

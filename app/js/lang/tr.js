@@ -535,6 +535,18 @@ AMU.lang("tr", {
    "büyükelçiliğim"
   ]
  ],
+ "chemin": [
+  "Lütfen yolu adım adım gösterin",
+  "Sola",
+  "Düz",
+  "Sağa",
+  "Geri",
+  "Taksi",
+  "Otobüs",
+  "Tren",
+  "Sizi götüreyim",
+  "Bilmiyorum"
+ ],
  "cats": [
   "Restoranlar",
   "Eğlence",

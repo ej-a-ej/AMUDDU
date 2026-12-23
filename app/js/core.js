@@ -1,14 +1,14 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "2.1";
+const D = AMU.base, VERSION = "2.1.1";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
-Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, CATS: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {}, BOOKS: {}, NOTICE: {}, SHORT: {} });
+Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, CATS: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {}, BOOKS: {}, NOTICE: {}, SHORT: {} });
 const UX = {}, OX = {};
 AMU.take = (l, p) => {
   if (l === "afrique") { for (const k in p) Object.assign(D.LG_BUILT[k], p[k]); return; }
-  D.TX[l] = p.site; D.OT[l] = p.divers; D.NAMES[l] = p.noms; D.LOST[l] = p.perdu; D.CATS[l] = p.cats; D.TYPES[l] = p.types; D.NUMS[l] = p.nums; D.INT[l] = p.autre; D.Q[l] = p.q; D.BOOKS[l] = p.livre;
+  D.TX[l] = p.site; D.OT[l] = p.divers; D.NAMES[l] = p.noms; D.LOST[l] = p.perdu; D.WAY[l] = p.chemin; D.CATS[l] = p.cats; D.TYPES[l] = p.types; D.NUMS[l] = p.nums; D.INT[l] = p.autre; D.Q[l] = p.q; D.BOOKS[l] = p.livre;
   if (p.notice) D.NOTICE[l] = p.notice; if (p.court) D.SHORT[l] = p.court; UX[l] = p.ui; OX[l] = p.rep;
 };
 for (const l in AMU.packs) AMU.take(l, AMU.packs[l]);

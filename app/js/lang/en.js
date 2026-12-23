@@ -535,6 +535,18 @@ AMU.lang("en", {
    "my embassy"
   ]
  ],
+ "chemin": [
+  "Please show me the way, step by step",
+  "Left",
+  "Straight on",
+  "Right",
+  "Turn back",
+  "Taxi",
+  "Bus",
+  "Train",
+  "I’ll take you there",
+  "I don’t know"
+ ],
  "cats": [
   "Restaurants",
   "Leisure",

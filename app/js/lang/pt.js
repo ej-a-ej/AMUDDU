@@ -535,6 +535,18 @@ AMU.lang("pt", {
    "minha embaixada"
   ]
  ],
+ "chemin": [
+  "Mostre-me o caminho, passo a passo",
+  "À esquerda",
+  "Em frente",
+  "À direita",
+  "Meia-volta",
+  "Táxi",
+  "Ônibus",
+  "Trem",
+  "Eu levo você",
+  "Não sei"
+ ],
  "cats": [
   "Restaurantes",
   "Lazer",

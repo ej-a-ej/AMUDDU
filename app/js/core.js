@@ -1,14 +1,14 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "2.1.1";
+const D = AMU.base, VERSION = "2.2";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
-Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, CATS: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {}, BOOKS: {}, NOTICE: {}, SHORT: {} });
+Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, DUO: {}, CATS: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {}, BOOKS: {}, NOTICE: {}, SHORT: {} });
 const UX = {}, OX = {};
 AMU.take = (l, p) => {
   if (l === "afrique") { for (const k in p) Object.assign(D.LG_BUILT[k], p[k]); return; }
-  D.TX[l] = p.site; D.OT[l] = p.divers; D.NAMES[l] = p.noms; D.LOST[l] = p.perdu; D.WAY[l] = p.chemin; D.CATS[l] = p.cats; D.TYPES[l] = p.types; D.NUMS[l] = p.nums; D.INT[l] = p.autre; D.Q[l] = p.q; D.BOOKS[l] = p.livre;
+  D.TX[l] = p.site; D.OT[l] = p.divers; D.NAMES[l] = p.noms; D.LOST[l] = p.perdu; D.WAY[l] = p.chemin; D.DUO[l] = p.duo; D.CATS[l] = p.cats; D.TYPES[l] = p.types; D.NUMS[l] = p.nums; D.INT[l] = p.autre; D.Q[l] = p.q; D.BOOKS[l] = p.livre;
   if (p.notice) D.NOTICE[l] = p.notice; if (p.court) D.SHORT[l] = p.court; UX[l] = p.ui; OX[l] = p.rep;
 };
 for (const l in AMU.packs) AMU.take(l, AMU.packs[l]);
@@ -151,6 +151,9 @@ const cap = (s) => s ? s.charAt(0).toLocaleUpperCase(LOCALE[LANG]) + s.slice(1) 
 /* ---------- téléphone ---------- */
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const appH = () => { const a = document.getElementById("app"); return (a && a.offsetHeight) || innerHeight; };
+const ANDROID = /Android/i.test(navigator.userAgent);
+/* lien ouvert dans Instagram, TikTok, Facebook… : cette fenêtre ne sait ni installer l'app ni garder les données */
+const INAPP = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Snapchat|\bLine\/|MicroMessenger|LinkedInApp|Pinterest|Twitter/i.test(navigator.userAgent);
 const STANDALONE = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 const FRAMED = (() => { try { return self !== top; } catch (e) { return true; } })();
 const REDUCED = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -186,7 +189,9 @@ const Geo = {
   /* ce qui part vers un service de carte : arrondi à une centaine de mètres */
   round: (p) => ({ lat: +(+p.lat).toFixed(3), lon: +(+p.lon).toFixed(3) }),
   link: (la, lo) => `https://maps.google.com/?q=${la},${lo}`,
-  go: (la, lo) => IOS ? `https://maps.apple.com/?daddr=${la},${lo}` : `https://www.openstreetmap.org/directions?to=${la},${lo}`
+  go: (la, lo) => IOS ? `https://maps.apple.com/?daddr=${la},${lo}` : ANDROID ? `geo:${la},${lo}?q=${la},${lo}` : `https://www.openstreetmap.org/directions?to=${la},${lo}`,
+  /* « autour de moi » dans l'app de cartes du téléphone : c'est elle qui cherche, sans limite d'utilisateurs */
+  near: (q, p) => { q = encodeURIComponent(q); return ANDROID ? `geo:${p ? p.lat + "," + p.lon : "0,0"}?q=${q}` : IOS || /Mac/.test(navigator.platform) ? `https://maps.apple.com/?q=${q}${p ? `&sll=${p.lat},${p.lon}` : ""}` : `https://www.openstreetmap.org/search?query=${q}`; }
 };
 
 const digits = (n) => String(n || "").replace(/[^+0-9]/g, "");
@@ -230,11 +235,11 @@ async function shareText(title, text, files = []) {
 const Voice = {
   on: false,
   list: () => { try { return speechSynthesis.getVoices() || []; } catch (e) { return []; } },
-  say(text, lang, done) {
-    if (!text || !window.speechSynthesis) { UI.toast(T("noVoice"), "warning"); return false; }
+  say(text, lang, done, quiet) {
+    if (!text || !window.speechSynthesis) { quiet || UI.toast(T("noVoice"), "warning"); return false; }
     Voice.stop();
     const code = LOCALE[lang] || lang || "en-GB", vs = Voice.list(), v = vs.find((x) => x.lang.replace("_", "-").toLowerCase() === code.toLowerCase()) || vs.find((x) => x.lang.slice(0, 2).toLowerCase() === code.slice(0, 2));
-    if (vs.length && !v) UI.toast(T("noVoice"), "warning");
+    if (vs.length && !v) { if (quiet) return false; UI.toast(T("noVoice"), "warning"); }
     const u = new SpeechSynthesisUtterance(text); u.lang = code; if (v) u.voice = v; u.rate = .92; u.onend = u.onerror = () => { Voice.on = false; done && done(); };
     Voice.on = true; speechSynthesis.speak(u); return true;
   },

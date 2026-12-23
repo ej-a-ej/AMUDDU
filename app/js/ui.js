@@ -29,7 +29,7 @@ const idle = (f) => window.requestIdleCallback ? requestIdleCallback(f, { timeou
 
 /* ---------- dessin d'un écran ---------- */
 UI.html = (sc, back) => `<div class="bar" style="--tone:${sc.bar || sc.tone || COL.green}"><div class="bar-in">${back ? `<button class="back" data-a="back" aria-label="${esc(T("home"))}">${icon("caret-left")}</button>` : ""}<span class="bar-t" aria-hidden="true">${esc(sc.title)}</span></div></div>
-  <div class="scroll" data-scroll><header class="head ${sc.hero ? "hero" : ""} ${sc.cls || ""}">${sc.hero || ""}${sc.art ? `<div class="hd-art" aria-hidden="true">${sc.art}</div>` : ""}<div class="head-in">${sc.kicker ? `<p class="kick">${esc(sc.kicker)}</p>` : ""}<h1>${esc(sc.big || sc.title)}</h1>${sc.sub ? `<p>${esc(sc.sub)}</p>` : ""}${sc.pill || ""}</div></header><div class="body stagger">${sc.body}</div></div>${sc.foot ? `<div class="foot">${sc.foot}</div>` : ""}`;
+  <div class="scroll" data-scroll><header class="head ${sc.hero ? "hero" : ""} ${sc.cls || ""}">${sc.hero || ""}${sc.art ? `<div class="hd-art" aria-hidden="true">${sc.art}</div>` : ""}<div class="head-in">${sc.kicker ? `<p class="kick">${esc(sc.kicker)}</p>` : ""}<h1 style="--n:${[...(sc.big || sc.title)].length}">${esc(sc.big || sc.title)}</h1>${sc.sub ? `<p>${esc(sc.sub)}</p>` : ""}${sc.pill || ""}</div></header><div class="body stagger">${sc.body}</div></div>${sc.foot ? `<div class="foot">${sc.foot}</div>` : ""}`;
 UI.mount = (el, sc, back, keep) => {
   const old = keep && $(".scroll", el) ? el._y || 0 : 0;
   el.style.setProperty("--tone", sc.tone || COL.green); el.style.setProperty("--bar", sc.bar || sc.tone || COL.green); el.innerHTML = UI.html(sc, back); el.classList.toggle("has-foot", !!sc.foot);
@@ -68,7 +68,9 @@ UI.tab = (t, silent) => {
 /* barre d'onglets : la pastille s'étire vers l'onglet touché */
 UI.bar = (first) => {
   const b = $("#tabbar"), ic = { home: "house", espace: "user-circle", evts: "ticket", sante: "heartbeat" }, name = { home: T("home"), espace: N(0), evts: N(1), sante: N(2) }, col = { home: COL.green, espace: COL.green, evts: COL.ochre, sante: COL.plum };
-  if (!b._l || b._l !== LG.code() + LG.cache.edit || first) { b._l = LG.code() + LG.cache.edit; b.innerHTML = `<i class="blob"></i>` + TABS.map((t) => `<button data-a="tab" data-v="${t}"><span class="ti">${icon(ic[t], "o")}${icon(ic[t] + "-f", "f")}</span><span class="tl">${esc(name[t])}</span></button>`).join(""); UI.b1 = null; }
+  /* noms courts, là où le nom entier serait coupé */
+  Object.assign(name, { de: { evts: "Events" }, ru: { espace: "Моё" } }[LG.code()]);
+  if (!b._l || b._l !== LG.code() + LG.cache.edit || first) { b._l = LG.code() + LG.cache.edit; b.innerHTML = `<i class="blob"></i>` + TABS.map((t) => `<button data-a="tab" data-v="${t}"><span class="ti">${icon(ic[t], "o")}${icon(ic[t] + "-f", "f")}</span><span class="tl">${esc(name[t])}</span></button>`).join(""); UI.b1 = null; idle(() => $$(".tl", b).forEach((e) => { const r = e.clientWidth / e.scrollWidth; if (r < 1) e.style.fontSize = `calc(min(.68rem,13.5px)*${Math.max(.84, r - .01).toFixed(3)})`; })); }
   const bs = $$("button", b), k = TABS.indexOf(TAB), t = bs[k]; bs.forEach((x, i) => { x.classList.toggle("on", i === k); x.setAttribute("aria-current", i === k ? "page" : "false"); });
   b.style.setProperty("--tone", col[TAB]); const blob = $(".blob", b), go = () => { const l = UI.b1.x, r = UI.b2.x; blob.style.transform = `translate3d(${l}px,0,0)`; blob.style.width = (r - l) + "px"; };
   const L = t.offsetLeft, R = L + t.offsetWidth; if (!UI.b1) { UI.b1 = new Spring(L, go); UI.b2 = new Spring(R, () => {}); go(); return; }

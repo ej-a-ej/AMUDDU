@@ -1,7 +1,7 @@
 {
   "name": "AMUDDU",
   "short_name": "AMUDDU",
-  "description": "Se faire comprendre partout, hors ligne, en 14 langues. © E.J.A.",
+  "description": "Posez le téléphone entre vous : chacun lit dans sa langue. Montrez où vous avez mal, demandez votre chemin, prévenez vos proches. 14 langues, sans Internet, sans compte. © E.J.A.",
   "lang": "fr",
   "dir": "auto",
   "start_url": "./",
@@ -17,10 +17,16 @@
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    { "src": "captures/1-face-a-face.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "Face à face : chacun lit dans sa langue" },
+    { "src": "captures/2-accueil.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "L’accueil" },
+    { "src": "captures/3-itineraire.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "Demander son chemin" },
+    { "src": "captures/4-ou-j-ai-mal.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "Montrer où on a mal" }
+  ],
   "shortcuts": [
+    { "name": "Face à face", "url": "./?go=talk" },
     { "name": "SOS", "url": "./?go=sos" },
     { "name": "Je suis perdu·e", "url": "./?go=lost" },
-    { "name": "Où j’ai mal", "url": "./?go=hurt" },
-    { "name": "Page libre", "url": "./?go=free" }
+    { "name": "Où j’ai mal", "url": "./?go=hurt" }
   ]
 }

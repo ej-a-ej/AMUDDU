@@ -177,7 +177,8 @@ const Desk = () => {
   Cards.refresh().then(() => { if (Store.cards.length) redraw("wallet", "arch"); });
   let day = ymd(), when = Scene.when(), zone = zoneCountry(); const wake = () => { if (document.hidden) return; if (ymd() !== day || Scene.when() !== when || zoneCountry() !== zone) { day = ymd(); when = Scene.when(); zone = zoneCountry(); need(other()).then(() => { if (!Nav.stack.length && !Layers.list.length && TAB === "home") UI.refreshTab(); }); } }; document.addEventListener("visibilitychange", wake); setInterval(wake, 60000);
   if ("serviceWorker" in navigator && !FRAMED && /^https?:$/.test(location.protocol)) {
-    const had = !!navigator.serviceWorker.controller;
+    /* « nouvelle version » seulement si c'est bien notre copie qui tournait : TOTONOERU, sur le même site, peut tenir la page à la première visite */
+    const ctl = navigator.serviceWorker.controller, had = !!ctl && ctl.scriptURL === new URL("sw.js", location.href).href;
     navigator.serviceWorker.register("sw.js").then((r) => { r.addEventListener("updatefound", () => { const n = r.installing; n && n.addEventListener("statechange", () => { if (n.state === "activated" && had) UI.toast(U("newV"), "arrows-clockwise", 12000, { label: U("restart"), do: () => location.reload() }); }); }); }).catch(() => {});
   }
   try { navigator.storage && navigator.storage.persist && !FRAMED && navigator.storage.persist(); } catch (e) {}

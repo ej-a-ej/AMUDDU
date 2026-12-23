@@ -93,7 +93,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", Theme.appl
 async function setLang(code) {
   const p = LG.packs(), own = p[code] && p[code].perso, base = own ? (LANGS.includes(p[code].base) ? p[code].base : "en") : code;
   if (!has(base) || (own && p[code].builtin && !has("afrique"))) await need(base, own && p[code].builtin ? "afrique" : null);
-  S.set("k2-lg-on", own ? code : null); LANG = base; S.put("medical-traveler-language", LANG); LG.load(); Kb.lang = null; morph(() => UI.all());
+  AMU.visit = ""; S.set("k2-lg-on", own ? code : null); LANG = base; S.put("medical-traveler-language", LANG); LG.load(); Kb.lang = null; morph(() => UI.all());
 }
 
 /* ---------- événements ---------- */

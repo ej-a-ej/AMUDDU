@@ -1,4 +1,4 @@
-AMUDDU, l'app, version 2.1. © E.J.A.
+AMUDDU, l'app, version 2.1.1. © E.J.A.
 
 ADRESSE
 https://ej-a-ej.github.io/AMUDDU/app/
@@ -20,6 +20,9 @@ INFORMATIONS LÉGALES
 legal.html contient les mentions légales et la confidentialité, en français et en anglais. L'app lit ce même fichier.
 L'éditeur doit y ajouter ses coordonnées complètes (sections « mentions-fr » et « mentions-en »).
 
+OUVRIR DANS UNE LANGUE
+Ajoutez à l'adresse : ?l=ar (arabe), ?l=sw (swahili)… C'est ce que fait la vitrine.
+
 RECHERCHE DE SOINS
 services.json donne les adresses des services OpenStreetMap. Mettez "actif": false pour couper la recherche
 sans publier une nouvelle version. Nominatim accepte une demande par seconde pour tous les utilisateurs réunis :
@@ -27,7 +30,7 @@ si l'app devient très utilisée, il faudra un service dédié.
 Règles : https://operations.osmfoundation.org/policies/nominatim/
 
 PUBLIER UNE NOUVELLE VERSION
-Changez VERSION dans sw.js (par exemple 2.1.1), sinon les téléphones gardent l'ancienne copie.
+Changez VERSION dans sw.js (par exemple 2.1.2), sinon les téléphones gardent l'ancienne copie.
 
 LANGUES
 js/lang/<code>.js : un fichier par langue, chargé seulement quand on en a besoin.

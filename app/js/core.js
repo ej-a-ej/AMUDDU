@@ -98,7 +98,7 @@ const LOCALE = { fr: "fr-FR", en: "en-GB", es: "es-ES", ar: "ar", ur: "ur-PK", f
 /* code international d'une langue : les lecteurs d'écran et les traducteurs le comprennent */
 const TAGS = { "x-shi-tfng": "shi-Tfng", "x-shi-latn": "shi-Latn", "x-hau": "ha", "x-ful": "ff", "x-wol": "wo", "x-bam": "bm", "x-lin": "ln", "x-som": "so", "x-tir": "ti", "x-yor": "yo", "x-orm": "om" }, tagOf = (c) => TAGS[c] || (c.startsWith("x-") ? "" : c);
 const dirOf = (l) => RTL.includes(l) ? "rtl" : "ltr";
-let LANG = S.raw("medical-traveler-language");
+let LANG = AMU.visit || S.raw("medical-traveler-language"); /* AMU.visit : langue choisie sur la vitrine */
 const LANG_CHOSEN = LANGS.includes(LANG);
 if (!LANG_CHOSEN) LANG = (navigator.languages || [navigator.language || "en"]).map((l) => l.slice(0, 2).toLowerCase()).find((l) => LANGS.includes(l)) || "en";
 
@@ -110,7 +110,7 @@ const LG = {
     for (const [c, b] of Object.entries(D.LG_BUILT)) o[c] = { map: {}, ...(st[c] || {}), name: b.name, base: b.base, dir: b.dir, kb: b.kb === "am" ? D.KB.am : b.kb, perso: true, builtin: true };
     return o;
   },
-  active() { const c = S.get("k2-lg-on", null); return c && LG.packs()[c] ? c : null; },
+  active() { const c = AMU.visit ? null : S.get("k2-lg-on", null); return c && LG.packs()[c] ? c : null; },
   code: () => LG.active() || LANG,
   name: () => { const a = LG.active(); return a ? LG.packs()[a].name : D.LANG_NAMES[LANG]; },
   dir: () => { const a = LG.active(), p = a && LG.packs()[a]; return (p && p.dir) || dirOf(LANG); },

@@ -7,10 +7,13 @@
   if (navigator.standalone === true) h.classList.add("ios-app");
   var t = raw("mt-theme"), l = raw("medical-traveler-language");
   h.dataset.theme = t === "dark" || t === "light" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  /* la vitrine transmet la langue choisie : ?l=ar ouvre l'app en arabe pour cette visite, même si une autre langue est déjà enregistrée */
+  var q = (/[?&]l=([a-z]{2})(?:&|$)/.exec(location.search) || [])[1]; if (LANGS.indexOf(q) < 0) q = "";
+  if (q) { l = q; try { history.replaceState(null, "", location.pathname + location.search.replace(/([?&])l=[a-z]{2}(&|$)/, "$1").replace(/[?&]$/, "") + location.hash); } catch (e) {} }
   if (LANGS.indexOf(l) < 0) l = (navigator.languages || [navigator.language || "en"]).map(function (x) { return x.slice(0, 2).toLowerCase(); }).filter(function (x) { return LANGS.indexOf(x) >= 0; })[0] || "en";
   h.lang = l; h.dir = /^(ar|ur|fa)$/.test(l) ? "rtl" : "ltr";
   var wait = {}, AMU = window.AMU = {
-    packs: {}, icons: {}, base: null,
+    packs: {}, icons: {}, base: null, visit: q,
     lang: function (c, p) { AMU.packs[c] = p; if (AMU.take) AMU.take(c, p); },
     load: function (src) {
       return wait[src] || (wait[src] = new Promise(function (ok) {

@@ -13,7 +13,7 @@ const SKY = {
 const Scene = {
   when(h = new Date().getHours() + new Date().getMinutes() / 60) { return h < 5.5 || h >= 21 ? "night" : h < 8 ? "dawn" : h < 18 ? "day" : "dusk"; },
   sun(h = new Date().getHours() + new Date().getMinutes() / 60) { const d = h >= 5.5 && h < 21, t = d ? (h - 5.5) / 15.5 : .62; return { x: 212 + (t - .5) * 26, y: 267 + (1 - Math.sin(t * Math.PI)) * (d ? 46 : 14), night: !d }; },
-  wrap: (c, inner) => `<div class="scene" style="--top:${c[0]};--mid:${c[1]};--low:${c[2]}"><div class="flip">${inner}</div></div>`,
+  wrap: (c, inner) => `<div class="scene" style="--top:${c[0]};--mid:${c[1]};--low:${c[2]}"><div class="scf">${inner}</div></div>`,
   layer: (cls, inner, H = 280, ax = "xMid") => `<svg class="sc ${cls}" viewBox="0 0 390 ${H}" preserveAspectRatio="${ax}YMax slice" aria-hidden="true">${inner}</svg>`,
   ring: (x, y, r, halo = .12, c = "#f6f4ee", night) => `<g transform="translate(${x} ${y})"><g class="sun"><circle r="${r * 1.62}" fill="${night ? "#f6f4ee" : "#f2bf40"}" opacity="${halo}" class="halo"/><circle r="${r}" fill="none" stroke="${c}" stroke-width="${r * .21}" class="ring"/><circle r="${r * .33}" fill="#f2bf40" class="dot"/></g></g>`,
   stars: (n, y0, dy, op) => `<g fill="#f6f4ee" opacity="${op}">${Array.from({ length: n }, (_, i) => `<circle cx="${(i * 97 + 31) % 390}" cy="${y0 + (i * 61) % dy}" r="${.9 + (i % 3) * .45}" style="--d:${i % 5}"/>`).join("")}</g>`,

@@ -2,10 +2,10 @@
    Ensuite elle s'ouvre toujours depuis cette copie, même sans réseau ; une nouvelle version se télécharge en silence.
    Le nom du cache ne commence pas par « amuddu- » : le site d'origine efface les caches portant ce préfixe.
    PUBLIER UNE NOUVELLE VERSION : changer VERSION ci-dessous, et rien d'autre dans ce fichier sauf si un fichier s'ajoute. */
-const VERSION = "2.1.1", CACHE = "app-amuddu-" + VERSION;
+const VERSION = "2.2.0", CACHE = "app-amuddu-" + VERSION;
 const LANGUES = ["fr", "en", "es", "ar", "ur", "fa", "zh", "tr", "sw", "pt", "de", "ja", "am", "ru", "afrique"];
 const FILES = ["./", "./index.html", "./legal.html", "./licences.txt", "./manifest.webmanifest", "./css/app.css", "./fonts/lexend.woff2", "./fonts/lexend-ext.woff2",
-  ...["start", "base", "icons", "carte", "core", "motion", "art", "ui", "screens", "flows", "guide", "essais", "jsqr"].map((f) => `./js/${f}.js`), ...LANGUES.map((l) => `./js/lang/${l}.js`),
+  ...["start", "base", "icons", "icons2", "carte", "core", "motion", "art", "ui", "screens", "flows", "guide", "duo", "ecran", "passer", "essais", "jsqr"].map((f) => `./js/${f}.js`), ...LANGUES.map((l) => `./js/lang/${l}.js`),
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/qr.svg"];
 self.addEventListener("install", (e) => e.waitUntil((async () => {
   const c = await caches.open(CACHE);

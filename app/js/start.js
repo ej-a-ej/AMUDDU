@@ -23,6 +23,8 @@
       }));
     }
   };
+  addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); AMU.inst = e; dispatchEvent(new Event("amu-inst")); });
+  addEventListener("appinstalled", function () { AMU.inst = null; dispatchEvent(new Event("amu-inst")); });
   var o = json("k2-other-lang"), a = json("k2-lg-on"), first = ["js/base.js", "js/lang/en.js"];
   if (l !== "en") first.push("js/lang/" + l + ".js");
   if (LANGS.indexOf(o) >= 0 && o !== l && o !== "en") first.push("js/lang/" + o + ".js");

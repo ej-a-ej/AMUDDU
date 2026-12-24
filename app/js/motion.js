@@ -179,7 +179,7 @@ function dragDown(el, { can, start, move, end }) {
 const Layers = {
   list: [], top: () => Layers.list[Layers.list.length - 1], closeAll() { [...Layers.list].reverse().forEach((l) => l.close()); },
   sync() { const n = Layers.list.length; $("#stage").inert = n > 0; document.body.classList.toggle("covered", n > 0); Layers.list.forEach((l, i) => { l.el.inert = i < n - 1; }); },
-  add(L, from) { L.from = from; Layers.list.push(L); Layers.sync(); if (!L.el.contains(document.activeElement)) { L.el.tabIndex = -1; L.el.focus({ preventScroll: true }); } },
+  add(L, from) { L.from = from; Layers.list.push(L); Layers.sync(); L.el.tabIndex = -1; requestAnimationFrame(() => { if (Layers.top() === L && !L.el.contains(document.activeElement)) L.el.focus({ preventScroll: true }); }); },
   out(L) { const i = Layers.list.indexOf(L); if (i < 0) return; Layers.list.splice(i, 1); L.el.inert = true; Layers.sync(); const f = L.from; if (f && f.isConnected && f !== document.body && !f.matches("input,textarea") && !Layers.list.length) f.focus({ preventScroll: true }); }
 };
 
@@ -201,10 +201,10 @@ const UI = {
   },
   /* plein écran qui grandit depuis l'élément touché */
   full({ from, body = "", tone = COL.green, cls = "", label = "", ready, onClose }) {
-    const opener = document.activeElement;
+    const opener = document.activeElement, src = from && from.isConnected ? from : null, q = src && rel(src), rad = src && radius(src);
     const w = document.createElement("div"); w.className = "full " + cls; w.style.setProperty("--tone", tone); w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.innerHTML = body; $("#layers").append(w);
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
-    const src = from && from.isConnected ? from : null, q = src && rel(src), shut = src ? insetOf(q, radius(src)) : `inset(100% 0 0 0 round 40px)`, org = src ? `${q.left + q.width / 2}px ${q.top + q.height / 2}px` : "50% 50%", far = { transform: src ? "scale(1.07)" : "scale(.94)", transformOrigin: org }, near = { transform: "scale(1)", transformOrigin: org };
+    const shut = src ? insetOf(q, rad) : `inset(100% 0 0 0 round 40px)`, org = src ? `${q.left + q.width / 2}px ${q.top + q.height / 2}px` : "50% 50%", far = { transform: src ? "scale(1.07)" : "scale(.94)", transformOrigin: org }, near = { transform: "scale(1)", transformOrigin: org };
     Stage.n++; const k = $("#stage"); if (!REDUCED()) k.animate([near, far], { duration: 460, easing: EASE_IOS, fill: "forwards", id: "f" });
     if (REDUCED()) anim(w, [{ opacity: 0 }, { opacity: 1 }]); else { w.animate([{ clipPath: shut }, { clipPath: FULLCLIP }], { duration: 460, easing: EASE_IOS, fill: "both" }).finished.then((a) => { a.cancel(); }).catch(() => {}); if (src) w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 70 }); }
     w.classList.add("enter"); let closed = false; const veil = src && cls !== "sosfull";

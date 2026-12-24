@@ -16,7 +16,17 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 try{
+  /* Langue à l'ouverture : celle choisie à la main ; sinon celle du téléphone si AMUDDU la parle ; sinon l'anglais.
+     Un « en » enregistré sans aucun choix (k2-lg-on absent) vient de l'ancien réglage d'office : on ne le garde pas. */
   var _mtl = localStorage.getItem("medical-traveler-language");
+  if (!_mtl || (_mtl === "en" && localStorage.getItem("k2-lg-on") === null)){
+    _mtl = (function(){
+      var ok = ["fr","en","es","ar","ur","fa","zh","tr","sw","pt","de","ja","am","ru"], l = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+      for (var i = 0; i < l.length; i++){ var c = String(l[i]).toLowerCase().split(/[-_]/)[0]; if (ok.indexOf(c) >= 0) return c; }
+      return "en";
+    })();
+    localStorage.setItem("medical-traveler-language", _mtl);
+  }
   if (_mtl){
     document.documentElement.lang = _mtl;
     document.documentElement.dir = (_mtl === "ar" || _mtl === "ur" || _mtl === "fa") ? "rtl" : "ltr";

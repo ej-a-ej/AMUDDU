@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "3.0";
+const D = AMU.base, VERSION = "3.0.1";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
 Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {} });
@@ -17,7 +17,7 @@ const PLAN = AMU.plan, Dico = {}, words = (s) => String(s || "").split(" "), spa
 PLAN.di = words(PLAN.di); PLAN.dq = words(PLAN.dq); PLAN.wi = words(PLAN.wi); PLAN.menu = words(PLAN.menu).map((x) => x.split(".")); PLAN.menu2 = words(PLAN.menu2).map((x) => x.split(".")); PLAN.rayons = PLAN.rayons.map(([i, r]) => [i, span(r)]); PLAN.debuts = PLAN.debuts.map(([i, r]) => [i, span(r)]);
 const up1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 /* les mots sont écrits avec leur article, pour les phrases ; une étiquette s'en passe */
-const ART = { it: /^(la |l’|un )/, nl: /^(de |een |het )/, el: /^(το |ένας )/, hu: /^a /, sq: /^një /, ro: /^un /, sv: /^en /, da: /^en /, ht: /^yon | l?a$/, rcf: /^(la |in )/, gcf: /^on |-la$/, "gcf-mq": /^an |-l?a$/, mfe: /^enn /, "x-wol": / bi$/ };
+const ART = { it: /^(la |l’|un )/, nl: /^(de |een |het )/, el: /^(το |ένας )/, hu: /^a /, sq: /^një /, ro: /^un /, sv: /^en /, da: /^en /, ht: /^yon | l?a$/, rcf: /^(la |in )/, gcf: /^on |-la$/, "gcf-mq": /^an |-l?a$/, mfe: /^enn /, "x-wol": / bi$/, hy: /ը$/ };
 AMU.takeDire = (c, o) => {
   const z = (k) => o[k] ? o[k].split("|") : [], e = Dico[c] = { p: z("p"), w: z("w"), s: z("s"), c: z("c"), g: z("g"), v: z("v"), l: o.l || "", pl: o.pl || "" }, b = D.LG_BUILT[c]; if (!b) return;
   /* langue ajoutée : son chemin, sa fiche d'urgence et ses menus viennent du même fichier */

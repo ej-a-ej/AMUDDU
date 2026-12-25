@@ -189,7 +189,7 @@ AMU.lang("fr", {
   "wrBack": "Ce que l’autre va comprendre",
   "wrGet": "Télécharger ({n})",
   "wrGetS": "Une seule fois, de préférence en Wi-Fi. Ensuite, tout marche sans Internet et rien ne sort du téléphone.",
-  "wrNo": "Pas encore de traduction libre entre ces deux langues. Utilisez les phrases, ou « Composer une phrase ».",
+  "wrNo": "Pas encore de traduction automatique entre ces deux langues. Utilisez les phrases, ou « Composer une phrase ».",
   "wrCare": "Traduction faite par une machine. Vérifiez-la, surtout pour la santé ou un papier officiel.",
   "wrFail": "Le téléchargement n’a pas abouti. Réessayez avec du réseau.",
   "dl": "Téléchargement…",

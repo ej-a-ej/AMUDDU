@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "3.0.4";
+const D = AMU.base, VERSION = "3.1";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
 Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {} });
@@ -14,15 +14,16 @@ for (const l in AMU.packs) AMU.take(l, AMU.packs[l]);
 
 /* ---------- les phrases : js/mots/, un fichier par langue, toujours dans le même ordre (dessins et rayons : js/plan.js) ---------- */
 const PLAN = AMU.plan, Dico = {}, words = (s) => String(s || "").split(" "), span = (s) => words(s).flatMap((x) => { const [a, b = a] = x.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
-PLAN.di = words(PLAN.di); PLAN.dq = words(PLAN.dq); PLAN.wi = words(PLAN.wi); PLAN.menu = words(PLAN.menu).map((x) => x.split(".")); PLAN.menu2 = words(PLAN.menu2).map((x) => x.split(".")); PLAN.rayons = PLAN.rayons.map(([i, r]) => [i, span(r)]); PLAN.debuts = PLAN.debuts.map(([i, r]) => [i, span(r)]);
-const up1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+PLAN.di = words(PLAN.di); PLAN.dq = words(PLAN.dq); PLAN.wi = words(PLAN.wi); PLAN.menu = words(PLAN.menu).map((x) => x.split(".")); PLAN.menu2 = words(PLAN.menu2).map((x) => x.split(".")); PLAN.menu3 = words(PLAN.menu3).map((x) => x.split(".")); PLAN.rayons = PLAN.rayons.map(([i, r]) => [i, span(r)]); PLAN.debuts = PLAN.debuts.map(([i, r]) => [i, span(r)]);
+/* le géorgien n'a pas de majuscule en début de phrase : ses grandes lettres sont une autre écriture, absente de bien des téléphones */
+const GEO = /^[\u10d0-\u10ff]/, up1 = (t) => GEO.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1);
 /* les mots sont écrits avec leur article, pour les phrases ; une étiquette s'en passe */
 const ART = { it: /^(la |l’|un )/, nl: /^(de |een |het )/, el: /^(το |ένας )/, hu: /^a /, sq: /^një /, ro: /^un /, sv: /^en /, da: /^en /, ht: /^yon | l?a$/, rcf: /^(la |in )/, gcf: /^on |-la$/, "gcf-mq": /^an |-l?a$/, mfe: /^enn /, "x-wol": / bi$/, hy: /ը$/ };
 AMU.takeDire = (c, o) => {
   const z = (k) => o[k] ? o[k].split("|") : [], e = Dico[c] = { p: z("p"), w: z("w"), s: z("s"), c: z("c"), g: z("g"), v: z("v"), l: o.l || "", pl: o.pl || "" }, b = D.LG_BUILT[c]; if (!b) return;
   /* langue ajoutée : son chemin, sa fiche d'urgence et ses menus viennent du même fichier */
   const x = z("x"), t = b.t = { ...o.t }, u = b.u = {}, n = b.n = o.n ? [...o.n] : [], d = b.o = {}, put = (m, k, v) => { if (v) m[k] = v; };
-  [["m", PLAN.menu], ["e", PLAN.menu2]].forEach(([q, l]) => z(q).forEach((v, i) => { const [m, k] = l[i]; put({ t, u, n, o: d }[m], k, v); }));
+  [["m", PLAN.menu], ["e", PLAN.menu2], ["j", PLAN.menu3]].forEach(([q, l]) => z(q).forEach((v, i) => { const [m, k] = l[i]; put({ t, u, n, o: d }[m], k, v); }));
   ["answers", "ffNum", "ffDraw"].forEach((k, i) => put(u, k, x[i])); put(u, "idT", x[6]); put(u, "idWarn", x[10]); ["readAloud", "cancel", "replyClear"].forEach((k, i) => put(t, k, x[3 + i])); ["allergie", "traitement", "groupe"].forEach((k, i) => put(t, k, x[7 + i])); put(t, "parle", x[11]);
   put(u, "hi", e.p[0]); put(u, "hiE", e.p[0]); [["pharm", 0], ["doctor", 52], ["hosp", 1]].forEach(([k, i]) => e.w[i] && put(u, k, up1(e.w[i].replace(ART[c] || "\n", ""))));
   D.TX[c] = t; UX[c] = u; D.WAY[c] = e.v.map((v, i) => v || Dico.en && Dico.en.v[i] || ""); D.LOST[c] = [e.l, "", [7, 52, 1, 0, 16, 3, 6, 15, 20].map((i) => e.w[i] || Dico.en.w[i])];
@@ -172,11 +173,13 @@ const needsDetail = (o) => /préciser|semaines\)/.test(o);
 const typeName = (t) => { const x = D.TYPES[LANG] || D.TYPES.en; return tr(x[t] || x.other); };
 const numLabel = (n) => n.label === "other" && n.label2 ? n.label2 : n.label === "guide" || n.label === "family" ? tr((D.NUMS[LANG] || D.NUMS.en)[n.label]) : n.label === "hotel" ? typeName("hotel").split(/\s*[/／]\s*/)[0] : typeName("other");
 const countryName = (c) => { if (c === "INT") return tr(D.INT[LANG] || D.INT.en); try { return new Intl.DisplayNames([LOCALE[LANG]], { type: "region" }).of(c); } catch (e) { return c; } };
-const fmtD = (d, o) => { try { return new Intl.DateTimeFormat(LOCALE[LANG], o).format(d); } catch (e) { return d.toLocaleDateString(); } };
+/* toujours le calendrier et les chiffres que l'autre personne lit aussi : en persan, le téléphone écrirait sinon « 12 dey » pour le 2 janvier */
+const GREG = (t) => t + "-u-ca-gregory-nu-latn";
+const fmtD = (d, o) => { try { return new Intl.DateTimeFormat(GREG(LOCALE[LANG]), o).format(d); } catch (e) { return d.toLocaleDateString(); } };
 const fmtN = (n, k = 1) => { try { return new Intl.NumberFormat(LOCALE[LANG], { maximumFractionDigits: k }).format(n); } catch (e) { return String(n); } };
 /* « 1 jour », « 5 jours » : la bonne forme dans chaque langue */
 const fmtDays = (n) => { if (!LG.active()) try { return new Intl.NumberFormat(LOCALE[LANG], { style: "unit", unit: "day", unitDisplay: "long" }).format(n); } catch (e) {} return n + " " + O(80); };
-const cap = (s) => s ? s.charAt(0).toLocaleUpperCase(LOCALE[LANG]) + s.slice(1) : s;
+const cap = (s) => s && !GEO.test(s) ? s.charAt(0).toLocaleUpperCase(LOCALE[LANG]) + s.slice(1) : s;
 
 /* ---------- téléphone ---------- */
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -343,5 +346,5 @@ const Backup = {
 /* ---------- rappels dans le Calendrier de l'iPhone ---------- */
 function ics(events) {
   const pad = (d) => ymd(d).replace(/-/g, "") + "T" + hm(d).replace(":", "") + "00", t = (s) => String(s).replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
-  return new Blob([["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EJA//AMUDDU//FR", ...events.flatMap((e) => ["BEGIN:VEVENT", "UID:" + uid() + "@amuddu", "DTSTAMP:" + pad(new Date()), "DTSTART:" + pad(e.at), "DURATION:PT" + (e.min || 10) + "M", "SUMMARY:" + t(e.title), ...(e.daily ? ["RRULE:FREQ=DAILY"] : []), ...(e.alarms || [0]).flatMap((m) => ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + t(e.title), "TRIGGER:-PT" + m + "M", "END:VALARM"]), "END:VEVENT"]), "END:VCALENDAR"].join("\r\n")], { type: "text/calendar" });
+  return new Blob([["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EJA//AMUDDU//FR", ...events.flatMap((e) => ["BEGIN:VEVENT", "UID:" + uid() + "@amuddu", "DTSTAMP:" + pad(new Date()), ...(e.day ? ["DTSTART;VALUE=DATE:" + pad(e.at).slice(0, 8)] : ["DTSTART:" + pad(e.at), "DURATION:PT" + (e.min || 10) + "M"]), "SUMMARY:" + t(e.title), ...(e.place ? ["LOCATION:" + t(e.place)] : []), ...(e.daily ? ["RRULE:FREQ=DAILY"] : []), ...(e.alarms || [0]).flatMap((m) => ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + t(e.title), "TRIGGER:-PT" + m + "M", "END:VALARM"]), "END:VEVENT"]), "END:VCALENDAR"].join("\r\n")], { type: "text/calendar" });
 }

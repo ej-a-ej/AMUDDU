@@ -2,14 +2,14 @@
    Ensuite elle s'ouvre toujours depuis cette copie, même sans réseau ; une nouvelle version se télécharge en silence.
    Le nom du cache ne commence pas par « amuddu- » : le site d'origine efface les caches portant ce préfixe.
    PUBLIER UNE NOUVELLE VERSION : changer VERSION ci-dessous, et rien d'autre dans ce fichier sauf si un fichier s'ajoute. */
-const VERSION = "3.0.4", CACHE = "app-amuddu-" + VERSION;
+const VERSION = "3.1", CACHE = "app-amuddu-" + VERSION;
 /* ces deux réserves survivent aux mises à jour : les voix (un paquet par langue) et les modèles de traduction */
 const VOIX = "app-amuddu-voix", TRAD = "app-amuddu-trad";
 const LANGUES = "fr en es ar ur fa zh tr sw pt de ja am ru".split(" ");
 /* les langues de « Parler » (60, dont le tachelhit en deux écritures) : phrases, mots et menus */
 const MOTS = "fr en es ar ur fa zh tr sw pt de ja am ru ht it ro uk pl nl hi bn vi ko id el sq hr ka hy ku ps ta ne pa hu cs bg sk sv da az mn fil mg gcf gcf-mq rcf mfe kab x-bam x-wol x-lin x-hau x-yor x-som x-tir x-orm x-shi-latn x-shi-tfng x-ful".split(" ");
 const FILES = ["./", "./index.html", "./legal.html", "./licences.txt", "./manifest.webmanifest", "./css/app.css", "./fonts/lexend.woff2", "./fonts/lexend-ext.woff2",
-  ..."start base plan icons icons2 voix-liste core voix opus motion art ui screens flows parler trad moteur guide duo ecran passer".split(" ").map((f) => `./js/${f}.js`), ...LANGUES.map((l) => `./js/lang/${l}.js`), ...MOTS.map((l) => `./js/mots/${l}.js`),
+  ..."start base plan icons icons2 voix-liste core voix opus motion art ui screens flows parler evts cartes qr jsqr trad moteur guide duo ecran passer".split(" ").map((f) => `./js/${f}.js`), ...LANGUES.map((l) => `./js/lang/${l}.js`), ...MOTS.map((l) => `./js/mots/${l}.js`),
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/qr.svg"];
 self.addEventListener("install", (e) => e.waitUntil((async () => {
   const c = await caches.open(CACHE);

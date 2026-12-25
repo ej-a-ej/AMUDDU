@@ -1,4 +1,4 @@
-AMUDDU, l'app, version 3.0.4. © E.J.A.
+AMUDDU, l'app, version 3.1. © E.J.A.
 
 ADRESSE
 https://amuddu-app.vercel.app/app/ (hébergé par Vercel)
@@ -18,12 +18,22 @@ L'iPhone sépare les données de Safari et celles de l'app installée.
 Sur le site : « Faire une sauvegarde ». Dans l'app : Mon espace > Réglages > « Restaurer une sauvegarde ».
 
 OUVRIR DIRECTEMENT UN ÉCRAN (affiche, QR code, étiquette NFC)
-Ajoutez à l'adresse : ?go=talk (face à face)  ?go=sos  ?go=lost  ?go=hurt  ?go=free  ?go=care  ?go=id  ?go=parler
+Ajoutez à l'adresse : ?go=talk (face à face)  ?go=sos  ?go=lost  ?go=hurt  ?go=free  ?go=care  ?go=id  ?go=parler  ?go=evts
 
 OUVRIR DANS UNE LANGUE
 Ajoutez à l'adresse : ?l=ar (arabe), ?l=ht (créole haïtien), ?l=x-bam (bambara)… C'est ce que fait la vitrine.
 Dans l'app, Mon espace > « Faire passer AMUDDU » montre un code à scanner pour chaque langue.
 Ces codes sont dans js/passer.js : si l'adresse de l'app change, il faut les refaire (et icons/qr.svg aussi).
+
+LES ÉVÉNEMENTS (js/evts.js)
+Au premier lancement, l'onglet explique à quoi il sert, et c'est tout : aucun événement, aucune carte d'exemple.
+Une personne crée un événement et le partage par un lien ou un QR code. Tout est écrit dans le lien, après le signe # :
+rien n'est enregistré sur un serveur, et le site ne reçoit pas ce contenu. L'adresse du lien est dans js/evts.js (amuddu-app.vercel.app).
+Les cartes des partenaires sont signées avec votre clé fondatrice, en dehors de ce dépôt. L'app les vérifie seulement (js/cartes.js).
+Une carte signée s'affiche « Vérifiée » ; toute autre, « Non vérifiée ». Les anciennes cartes d'essai sont ignorées.
+Dans une carte, une offre peut avoir en plus "date": "2027-01-09", "heure": "20:00" et "lieu": "Grande scène" :
+elle apparaît alors dans « À venir », et le jour même sur l'accueil.
+js/qr.js fabrique les QR codes ; js/jsqr.js les lit quand le téléphone n'a pas son propre lecteur.
 
 LES 60 LANGUES (61 choix : le tachelhit s'écrit en lettres latines ou en tifinagh)
 js/lang/<code>.js : les 14 langues dont toute l'interface est traduite. Un fichier par langue, chargé seulement quand on en a besoin.
@@ -39,9 +49,11 @@ par e-mail les phrases qu'ils ont corrigées. Laissez vide pour ne pas afficher 
 
 LES VOIX
 voix/<code>-<empreinte>.bin : les voix enregistrées, un fichier par langue. js/voix-liste.js en donne la liste.
-voix/<code>.m-<empreinte>.bin : un petit supplément, pour les minutes ajoutées après coup. Ainsi un téléphone qui a déjà le gros fichier ne le reprend pas.
+voix/<code>.m-<empreinte>.bin : un supplément, pour les phrases ajoutées après coup : les minutes de marche, et « Où j'ai mal » dans
+les 14 langues complètes. Ainsi un téléphone qui a déjà le gros fichier ne le reprend pas.
+Dans « Où j'ai mal », ce que la personne tape elle-même (le nom d'un médicament) est lu par la voix du téléphone, s'il en a une.
 Ce sont des voix de synthèse (voir licences.txt). Si une phrase change, sa voix ne lui correspond plus : il faut la réenregistrer.
-Quand l'app est installée, elle prend d'elle-même toutes les voix (une quarantaine de Mo), et reprend celles qui changent ;
+Quand l'app est installée, elle prend d'elle-même toutes les voix (une soixantaine de Mo), et reprend celles qui changent ;
 sinon elle garde celles des langues déjà utilisées. Un ancien paquet parle encore tant que le nouveau n'est pas arrivé.
 
 LA TRADUCTION AUTOMATIQUE
@@ -66,13 +78,13 @@ si l'app devient très utilisée, il faudra un service dédié.
 Règles : https://operations.osmfoundation.org/policies/nominatim/ et https://ovp.dresel.systems/en/faq.html
 
 PUBLIER UNE NOUVELLE VERSION
-Changez VERSION dans sw.js et dans js/core.js (par exemple 3.0.5), sinon les téléphones gardent l'ancienne copie
+Changez VERSION dans sw.js et dans js/core.js (par exemple 3.1.1), sinon les téléphones gardent l'ancienne copie
 et les Réglages affichent l'ancien numéro.
 GitHub Pages se met à jour tout seul. Vercel aussi, une fois le dépôt relié ; ses réglages sont dans vercel.json, à la racine
 du dépôt : il n'y a rien à remplir.
 
 CAPTURES
-captures/ : quatre images que les téléphones Android montrent au moment d'installer. L'app ne les charge pas.
+captures/ : cinq images que les téléphones Android montrent au moment d'installer. L'app ne les charge pas.
 
 LICENCES
-licences.txt : icônes, police, lecture des voix, traduction, voix. Lieux de soins : © contributeurs OpenStreetMap (ODbL).
+licences.txt : icônes, police, lecture des voix, traduction, voix, lecture des QR codes. Lieux de soins : © contributeurs OpenStreetMap (ODbL).

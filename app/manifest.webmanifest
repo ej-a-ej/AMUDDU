@@ -1,7 +1,7 @@
 {
   "name": "AMUDDU",
   "short_name": "AMUDDU",
-  "description": "170 phrases du quotidien en 60 langues, dont plus de 50 avec une voix enregistrée. Posez le téléphone entre vous, montrez où vous avez mal, demandez votre chemin, prévenez vos proches. Sans Internet, sans compte. © E.J.A.",
+  "description": "170 phrases du quotidien en 60 langues, dites à voix haute. Posez le téléphone entre vous, montrez où vous avez mal, demandez votre chemin, prévenez vos proches, partagez un événement par QR code. Sans Internet, sans compte. © E.J.A.",
   "lang": "fr",
   "dir": "auto",
   "start_url": "./",
@@ -21,13 +21,15 @@
     { "src": "captures/1-accueil.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "L’accueil" },
     { "src": "captures/2-parler.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "Parler : 170 phrases du quotidien" },
     { "src": "captures/3-face-a-face.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "Face à face : chacun lit et entend sa langue" },
-    { "src": "captures/4-ou-j-ai-mal.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "Montrer où on a mal" }
+    { "src": "captures/4-ou-j-ai-mal.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "Montrer où on a mal" },
+    { "src": "captures/5-evenements.jpg", "sizes": "804x1748", "type": "image/jpeg", "form_factor": "narrow", "label": "Événements : à créer, à scanner, à partager" }
   ],
   "shortcuts": [
     { "name": "Face à face", "url": "./?go=talk" },
     { "name": "Parler", "url": "./?go=parler" },
     { "name": "SOS", "url": "./?go=sos" },
     { "name": "Je suis perdu·e", "url": "./?go=lost" },
-    { "name": "Où j’ai mal", "url": "./?go=hurt" }
+    { "name": "Où j’ai mal", "url": "./?go=hurt" },
+    { "name": "Événements", "url": "./?go=evts" }
   ]
 }

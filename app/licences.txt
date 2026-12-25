@@ -599,7 +599,7 @@ Supertonic 3, © 2025 Supertone Inc. (https://github.com/supertone-inc/supertoni
 Programme : licence MIT. Modèle : licence OpenRAIL-M (https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), qui interdit certains usages : tromper, nuire, donner un avis médical… Les phrases ont été enregistrées avec lui.
 Program: MIT licence. Model: OpenRAIL-M licence (https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), which forbids some uses: deceiving, harming, giving medical advice… The phrases were recorded with it.
 Langues / Languages : French, English, Spanish, Portuguese, German, Turkish, Russian, Arabic, Japanese, Italian, Romanian, Ukrainian, Polish, Dutch, Hindi, Vietnamese, Korean, Indonesian, Greek, Bosnian, Croatian, Serbian, Hungarian, Czech, Bulgarian, Slovak, Swedish, Danish.
-Avec la voix d'une langue aux sons proches / With the voice of a similar-sounding language : Swahili, Georgian (Croatian voice); Amharic, Bambara, Wolof, Somali, Tigrinya, Oromo, Malagasy, Filipino, Fula (Indonesian voice); Haitian Creole, Guadeloupean Creole, Martinican Creole, Réunion Creole, Mauritian Creole (French voice); Armenian (Bulgarian voice); Kurdish, Azerbaijani (Turkish voice); Tamil, Punjabi (Hindi voice); Mongolian (Ukrainian voice).
+Avec la voix d'une langue aux sons proches / With the voice of a similar-sounding language : Swahili, Georgian (Croatian voice); Amharic, Bambara, Wolof, Somali, Tigrinya, Oromo, Malagasy, Filipino, Fula (Indonesian voice); Haitian Creole, Guadeloupean Creole, Martinican Creole, Réunion Creole, Mauritian Creole (French voice); Armenian (Bulgarian voice); Kurdish, Azerbaijani (Turkish voice); Tamil, Punjabi (Hindi voice); Mongolian (Ukrainian voice); Kabyle, Tachelhit (Arabic voice).
 
 Kokoro 82M v1.0, hexgrad (https://github.com/hexgrad/kokoro) : Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
 Langue / Language : Chinese.
@@ -609,6 +609,7 @@ Persian : « amir », données CC0 / CC0 data, https://datacula.com.
 Albanian : « edon », données CC0 / CC0 data, https://huggingface.co/edonseki/folsh.ai.
 Nepali : « chitwan », données CC0 / CC0 data, https://github.com/OHF-Voice/voice-datasets.
 Urdu : « fasih », Ihor Shevchuk, MIT, https://huggingface.co/IhorShevchuk/piper-voice-ur-fasih.
+Pashto : même voix que l’ourdou, avec les sons du pachto / same voice as Urdu, with Pashto sounds.
 
 Coqui TTS, vits « custom female » (https://github.com/coqui-ai/TTS) : Apache License 2.0.
 Langue / Language : Bengali.

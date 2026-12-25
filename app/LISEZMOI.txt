@@ -1,4 +1,4 @@
-AMUDDU, l'app, version 3.0.3. © E.J.A.
+AMUDDU, l'app, version 3.0.4. © E.J.A.
 
 ADRESSE
 https://amuddu-app.vercel.app/app/ (hébergé par Vercel)
@@ -39,6 +39,7 @@ par e-mail les phrases qu'ils ont corrigées. Laissez vide pour ne pas afficher 
 
 LES VOIX
 voix/<code>-<empreinte>.bin : les voix enregistrées, un fichier par langue. js/voix-liste.js en donne la liste.
+voix/<code>.m-<empreinte>.bin : un petit supplément, pour les minutes ajoutées après coup. Ainsi un téléphone qui a déjà le gros fichier ne le reprend pas.
 Ce sont des voix de synthèse (voir licences.txt). Si une phrase change, sa voix ne lui correspond plus : il faut la réenregistrer.
 Quand l'app est installée, elle prend d'elle-même toutes les voix (une quarantaine de Mo), et reprend celles qui changent ;
 sinon elle garde celles des langues déjà utilisées. Un ancien paquet parle encore tant que le nouveau n'est pas arrivé.
@@ -65,7 +66,7 @@ si l'app devient très utilisée, il faudra un service dédié.
 Règles : https://operations.osmfoundation.org/policies/nominatim/ et https://ovp.dresel.systems/en/faq.html
 
 PUBLIER UNE NOUVELLE VERSION
-Changez VERSION dans sw.js et dans js/core.js (par exemple 3.0.4), sinon les téléphones gardent l'ancienne copie
+Changez VERSION dans sw.js et dans js/core.js (par exemple 3.0.5), sinon les téléphones gardent l'ancienne copie
 et les Réglages affichent l'ancien numéro.
 GitHub Pages se met à jour tout seul. Vercel aussi, une fois le dépôt relié ; ses réglages sont dans vercel.json, à la racine
 du dépôt : il n'y a rien à remplir.

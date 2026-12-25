@@ -1,4 +1,4 @@
-AMUDDU, l'app, version 3.0. © E.J.A.
+AMUDDU, l'app, version 3.0.1. © E.J.A.
 
 ADRESSE
 https://ej-a-ej.github.io/AMUDDU/app/
@@ -8,7 +8,7 @@ INSTALLER SUR L'IPHONE
 1. Ouvrez cette adresse dans Safari, avec Internet, une seule fois.
 2. Touchez Partager, puis « Sur l'écran d'accueil ».
 3. Ouvrez AMUDDU depuis son icône. Elle marche ensuite en mode avion.
-Seuls l'envoi d'un SOS, la recherche de soins et le téléchargement de la traduction libre demandent du réseau.
+Seuls l'envoi d'un SOS, la recherche de soins et le téléchargement de la traduction automatique demandent du réseau.
 
 REPRENDRE LES DONNÉES DU SITE
 L'iPhone sépare les données de Safari et celles de l'app installée.
@@ -38,7 +38,7 @@ voix/<code>-<empreinte>.bin : les voix enregistrées, un fichier par langue. js/
 Ce sont des voix de synthèse (voir licences.txt). Si une phrase change, sa voix ne lui correspond plus : il faut la réenregistrer.
 Quand l'app est installée, elle garde toutes les voix ; sinon elle garde celles des deux langues utilisées.
 
-LA TRADUCTION LIBRE
+LA TRADUCTION AUTOMATIQUE
 js/trad.js, js/moteur.js, js/moteur-*.wasm : le moteur, dans le téléphone. Les modèles (20 à 45 Mo par sens) viennent de
 cdn.jsdelivr.net quand la personne le demande, une seule fois. Leur contenu est contrôlé avant usage.
 
@@ -57,7 +57,7 @@ si l'app devient très utilisée, il faudra un service dédié.
 Règles : https://operations.osmfoundation.org/policies/nominatim/
 
 PUBLIER UNE NOUVELLE VERSION
-Changez VERSION dans sw.js (par exemple 3.0.1), sinon les téléphones gardent l'ancienne copie.
+Changez VERSION dans sw.js (par exemple 3.0.2), sinon les téléphones gardent l'ancienne copie.
 
 CAPTURES
 captures/ : quatre images que les téléphones Android montrent au moment d'installer. L'app ne les charge pas.

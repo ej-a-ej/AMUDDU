@@ -189,7 +189,7 @@ AMU.lang("de", {
   "wrBack": "So wird es verstanden",
   "wrGet": "Herunterladen ({n})",
   "wrGetS": "Nur einmal, am besten im WLAN. Danach funktioniert alles ohne Internet und nichts verlässt das Telefon.",
-  "wrNo": "Zwischen diesen zwei Sprachen gibt es noch keine freie Übersetzung. Nutzen Sie die Sätze oder „Satz bauen“.",
+  "wrNo": "Zwischen diesen zwei Sprachen gibt es noch keine automatische Übersetzung. Nutzen Sie die Sätze oder „Satz bauen“.",
   "wrCare": "Von einer Maschine übersetzt. Bitte prüfen, besonders bei Gesundheit oder amtlichen Papieren.",
   "wrFail": "Der Download wurde nicht fertig. Versuchen Sie es mit Netz noch einmal.",
   "wrChk": "Bedeutung prüfen ({n})",

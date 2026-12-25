@@ -2,7 +2,7 @@
    Ensuite elle s'ouvre toujours depuis cette copie, même sans réseau ; une nouvelle version se télécharge en silence.
    Le nom du cache ne commence pas par « amuddu- » : le site d'origine efface les caches portant ce préfixe.
    PUBLIER UNE NOUVELLE VERSION : changer VERSION ci-dessous, et rien d'autre dans ce fichier sauf si un fichier s'ajoute. */
-const VERSION = "3.0.0", CACHE = "app-amuddu-" + VERSION;
+const VERSION = "3.0.1", CACHE = "app-amuddu-" + VERSION;
 /* ces deux réserves survivent aux mises à jour : les voix (un paquet par langue) et les modèles de traduction */
 const VOIX = "app-amuddu-voix", TRAD = "app-amuddu-trad";
 const LANGUES = "fr en es ar ur fa zh tr sw pt de ja am ru".split(" ");

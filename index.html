@@ -587,7 +587,7 @@ function photosDb(){
 }
 async function photosPut(id, blob){
   const db = await photosDb();
-  return new Promise((res,rej)=>{ const tx = db.transaction("p","readwrite"); tx.objectStore("p").put(blob, id); tx.oncomplete = ()=>res(); tx.onerror = ()=>rej(tx.error); });
+  return new Promise((res,rej)=>{ const tx = db.transaction("p","readwrite"); tx.objectStore("p").put(blob, id); tx.oncomplete = ()=>res(); tx.onerror = tx.onabort = ()=>rej(tx.error); });
 }
 async function photosGet(id){
   const db = await photosDb();
@@ -598,7 +598,7 @@ async function photosDel(id){
   return new Promise((res,rej)=>{ const tx = db.transaction("p","readwrite"); tx.objectStore("p").delete(id); tx.oncomplete = ()=>res(); tx.onerror = ()=>rej(tx.error); });
 }
 function blobToData(blob){
-  return new Promise((res)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.readAsDataURL(blob); });
+  return new Promise((res)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>res(""); r.readAsDataURL(blob); });
 }
 
 /* Lit la position GPS dans les données EXIF d'une photo JPEG */
@@ -1005,6 +1005,7 @@ document.addEventListener("click", (e)=>{
     if (!isFolderUnlocked(folder)) return;
     CARD.folders = CARD.folders.filter(f=>f.id!==id);
     cardSave(); renderFolders();
+    (folder.photos || []).forEach(p=>photosDel(p.id).catch(()=>{}));
   } else if (action === "gps"){
     if (!navigator.geolocation){
       alert(__o("GPS non supporté.","GPS not supported.",lang));
@@ -4049,7 +4050,7 @@ function kModal({ title, text, ok, okClass="k2-btn-del", backup=false, neutral=f
     w.addEventListener("click", (e)=>{
       if (e.target === w) return close(false);
       const b = e.target.closest("[data-k2]"); if (!b) return;
-      if (b.dataset.k2 === "bk"){ doBackup(); const p = w.querySelector("[data-k2-last]"); if (p) p.textContent = lastLine(); return; }
+      if (b.dataset.k2 === "bk"){ boutonSauver(b, ()=>{ const p = w.querySelector("[data-k2-last]"); if (p) p.textContent = lastLine(); }); return; }
       close(b.dataset.k2 === "yes" ? (w._val ?? true) : false);
     });
     document.addEventListener("keydown", onKey, true);
@@ -4093,29 +4094,70 @@ document.addEventListener("click", (e)=>{
 
 /* ---------- sauvegarde, restauration, effacement ---------- */
 const MINE = (k) => /^(mt-|medical-traveler|k2-)/.test(k);
-function lastLine(){ const d = S.get("k2-last-backup", null); return d ? T("last") + d : T("lastNo"); }
-function doBackup(){
-  const data = {};
-  for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (MINE(k) && k !== "k2-last-backup") data[k] = localStorage.getItem(k); }
-  const blob = new Blob([JSON.stringify({ kairos_sauvegarde: 1, date: today(), data }, null, 1)], { type: "application/json" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "kairos-sauvegarde-" + today() + ".json";
-  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  S.set("k2-last-backup", today()); renderEspace();
+const miennes = () => { const ks = []; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (MINE(k)) ks.push(k); } return ks; };
+/* « 📷 4/4 » : les photos qui sont vraiment dans le fichier */
+function lastLine(){ const d = S.get("k2-last-backup", null), n = S.get("k2-last-photos", null); return d ? T("last") + d + (n ? " · 📷 " + n : "") : T("lastNo"); }
+/* Les photos des dossiers sont rangées à part (IndexedDB). Avant le 25/12/2026 elles n'étaient ni dans la sauvegarde, ni effacées avec le reste. */
+const phIds = (folders) => [...new Set((Array.isArray(folders) ? folders : []).flatMap((f)=>(f && Array.isArray(f.photos) ? f.photos : []).map((p)=>p && p.id)).filter((x)=>typeof x === "string" && x))];
+const IMAGE = /^data:image\/(?:jpeg|png|webp|gif|avif|hei[cf]|bmp);base64,/;
+const phActe = (db, mode, fn) => new Promise((ok, no)=>{ const t = db.transaction("p", mode), r = fn(t.objectStore("p")); t.oncomplete = ()=>ok(r && r.result); t.onerror = t.onabort = ()=>no(t.error); });
+/* n'efface que les photos qu'aucun de ces dossiers ne connaît ; phGarder([]) les efface toutes */
+async function phGarder(ids){
+  const db = await photosDb();
+  try { for (const k of await phActe(db, "readonly", (s)=>s.getAllKeys())) if (!ids.includes(k)) await phActe(db, "readwrite", (s)=>s.delete(k)); } finally { db.close(); }
 }
-function eraseAll(){
-  const ks = []; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (MINE(k)) ks.push(k); }
-  ks.forEach((k)=>localStorage.removeItem(k)); location.reload();
+let BK = null;   // sauvegarde en cours : un deuxième appui n'en fait pas une deuxième, et effacer ou restaurer l'attend
+function doBackup(){
+  return BK || (BK = faireSauvegarde().catch(()=>false).then((ok)=>{ BK = null; if (!ok) alert("⚠️ " + T("lastNo")); renderEspace(); return ok; }));
+}
+async function faireSauvegarde(){
+  const data = {}; miennes().forEach((k)=>{ if (!/^k2-last-(backup|photos)$/.test(k)) data[k] = localStorage.getItem(k); });
+  /* une photo = un morceau du fichier, l'une après l'autre : pas de texte géant dans la mémoire d'un petit téléphone */
+  const ids = phIds(CARD.folders), bouts = ['{"kairos_sauvegarde":1,"date":' + JSON.stringify(today()) + ',"data":' + JSON.stringify(data) + ',"photos":{']; let n = 0;
+  if (ids.length) try {
+    const db = await photosDb();
+    try { for (const id of ids){ let d = ""; try { const b = await phActe(db, "readonly", (s)=>s.get(id)); if (b) d = String(await blobToData(b)); } catch(e){}
+      if (IMAGE.test(d)) bouts.push(new Blob([(n++ ? "," : "") + JSON.stringify(id) + ":" + JSON.stringify(d)])); } } finally { db.close(); }
+  } catch(e){}
+  bouts.push("}}");
+  const a = document.createElement("a"), u = URL.createObjectURL(new Blob(bouts, { type: "application/json" })); a.href = u; a.download = "kairos-sauvegarde-" + today() + ".json";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 60000);
+  S.set("k2-last-backup", today()); S.set("k2-last-photos", ids.length ? n + "/" + ids.length : ""); return true;
+}
+/* le bouton montre qu'il travaille */
+function boutonSauver(b, fin){ if (b.disabled) return; const t = b.textContent; b.disabled = true; b.textContent = "⏳"; doBackup().then(()=>{ b.disabled = false; b.textContent = t; if (fin) fin(); }); }
+async function eraseAll(){
+  if (BK) await BK;
+  await Promise.race([phGarder([]).catch(()=>{}), new Promise((r)=>setTimeout(r, 4000))]);
+  miennes().forEach((k)=>localStorage.removeItem(k)); location.reload();
 }
 function restoreFile(file){
-  const r = new FileReader();
+  const r = new FileReader(), non = ()=>alert(T("restoreBad"));
+  r.onerror = non;
   r.onload = async () => {
-    let j = null; try { j = JSON.parse(r.result); } catch(e){}
-    if (!j || j.kairos_sauvegarde !== 1 || typeof j.data !== "object"){ alert(T("restoreBad")); return; }
+    let j = null, dossiers = null;
+    try { j = JSON.parse(r.result); if (j.kairos_sauvegarde !== 1 || !j.data || typeof j.data !== "object" || !Object.keys(j.data).some(MINE)) j = null;
+      else dossiers = JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders; } catch(e){ j = null; }
+    if (!j || !Array.isArray(dossiers)) return non();
     const ok = await kModal({ title: T("restoreQ"), text: T("restoreTxt") + " (" + (j.date || "?") + ")", ok: T("restoreOk"), backup: true });
     if (!ok) return;
-    const ks = []; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (MINE(k) && k !== "k2-last-backup") ks.push(k); }
-    ks.forEach((k)=>localStorage.removeItem(k));
-    Object.entries(j.data).forEach(([k,v])=>{ if (MINE(k)) localStorage.setItem(k, String(v)); });
+    if (BK) await BK;
+    /* 1. les photos d'abord : si le téléphone est plein, on le dit avant de remplacer quoi que ce soit */
+    const veut = phIds(dossiers), ph = Object.entries(j.photos && typeof j.photos === "object" ? j.photos : {}).filter(([id, d])=>veut.includes(id) && IMAGE.test(d)); let mis = 0;
+    if (ph.length) try {
+      const db = await photosDb();
+      try { for (const [id, d] of ph) try { const i = d.indexOf(","), o = Uint8Array.from(atob(d.slice(i + 1)), (c)=>c.charCodeAt(0));
+        await phActe(db, "readwrite", (s)=>s.put(new Blob([o], { type: d.slice(5, d.indexOf(";")) }), id)); mis++; } catch(e){} } finally { db.close(); }
+    } catch(e){}
+    if (mis < ph.length && !(await kModal({ title: "⚠️ 📷 " + mis + "/" + ph.length, text: T("restoreTxt"), ok: T("restoreOk") }))){ phGarder(phIds(CARD.folders)).catch(()=>{}); return; }
+    /* 2. le reste d'un coup ; si l'écriture échoue, tout redevient comme avant */
+    const avant = {}; miennes().forEach((k)=>{ avant[k] = localStorage.getItem(k); });
+    const ecrire = (o)=>{ miennes().forEach((k)=>localStorage.removeItem(k)); Object.entries(o).forEach(([k, v])=>{ if (MINE(k) && !/^k2-last-/.test(k)) localStorage.setItem(k, String(v)); });
+      ["k2-last-backup", "k2-last-photos"].forEach((k)=>{ if (avant[k]) localStorage.setItem(k, avant[k]); }); };
+    try { ecrire(j.data); } catch(e){ try { ecrire(avant); } catch(_){} phGarder(phIds(CARD.folders)).catch(()=>{}); return non(); }
+    /* 3. les photos que cette sauvegarde ne connaît pas s'en vont ; puis on écrit encore une fois, juste avant de relancer, au cas où l'appli ouverte aurait réécrit ses anciens dossiers */
+    await Promise.race([phGarder(veut).catch(()=>{}), new Promise((x)=>setTimeout(x, 4000))]);
+    try { ecrire(j.data); } catch(e){}
     location.reload();
   };
   r.readAsText(file);
@@ -4514,13 +4556,13 @@ BOX.espace.body.addEventListener("click", (e)=>{
     return kModal({ title: T("rootQ", r ? r.nom : ""), text: T("rootQTxt"), ok: T("del") }).then((ok)=>{ if (!ok) return; S.set("k2-racines", S.get("k2-racines", []).filter((x)=>x.cle !== dr.dataset.delroot)); refreshCartes(); }); }
   const b = e.target.closest("[data-k2do]"); if (!b) return;
   const a = b.dataset.k2do;
-  if (a === "save") doBackup();
+  if (a === "save") boutonSauver(b);
   if (a === "restore") $("#k2Restore").click();
   if (a === "erase") kModal({ title: T("eraseQ"), text: T("eraseTxt"), ok: T("del"), backup: true }).then((ok)=>{ if (ok) eraseAll(); });
   if (a === "notice"){ try { localStorage.removeItem("mt-notice-read"); } catch(_){} if (typeof renderNotice === "function") renderNotice(); paintNav(); notice?.classList.add("active"); notice?.scrollIntoView({ behavior:"smooth" }); }
   if (a === "disc"){ S.set("k2-discover-read", false); disc.dataset.hidden = "0"; paintNav(); document.body.classList.add("k2-ask"); window.scrollTo(0, 0); }
 });
-BOX.espace.body.addEventListener("change", (e)=>{ if (e.target.id === "k2Restore" && e.target.files[0]) restoreFile(e.target.files[0]); });
+BOX.espace.body.addEventListener("change", (e)=>{ if (e.target.id === "k2Restore" && e.target.files[0]){ const f = e.target.files[0]; restoreFile(f); e.target.value = ""; } });
 /* un numéro SOS ajouté ou retiré se voit aussi dans Mon espace */
 ["#sosAdd","#sosNums"].forEach((s)=>$(s)?.addEventListener("click", ()=>setTimeout(renderEspace, 50)));
 

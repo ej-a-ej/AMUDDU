@@ -55,7 +55,8 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <h3>Ce qui reste dans le téléphone</h3>
 <ul>
 <li>Votre prénom, vos allergies, vos traitements, votre groupe sanguin, vos mesures et vos rendez-vous.</li>
-<li>Vos dossiers, vos photos, les numéros de vos proches, vos cartes partenaires.</li>
+<li>Vos dossiers, vos photos, les numéros de vos proches.</li>
+<li>Les phrases que vous avez choisies ou écrites, et leur traduction.</li>
 <li>L’adresse à montrer, la position enregistrée et le dernier itinéraire reçu, gardé un jour.</li>
 <li>Votre langue, votre pays et vos réglages.</li>
 </ul>
@@ -66,6 +67,7 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <li><b>SOS, « Je vais bien », envoi d’un dossier.</b> Le message part de votre téléphone par SMS ou WhatsApp. Votre opérateur ou WhatsApp le transmet, avec votre position si le message la contient. Le lien de position s’ouvre dans Google Maps chez la personne qui le reçoit.</li>
 <li><b>Itinéraires.</b> Votre application de cartes (Plans, Google Maps ou une autre) ou OpenStreetMap reçoit la destination, ou le mot cherché quand vous touchez « Près de moi ».</li>
 <li><b>Écran verrouillé d’urgence.</b> L’image est fabriquée dans votre téléphone. Une fois enregistrée dans Photos, elle suit les réglages de votre téléphone, par exemple la copie iCloud, et toute personne qui voit l’écran peut la lire.</li>
+<li><b>Traduction libre, si vous la téléchargez.</b> Les fichiers de traduction viennent de <a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net">jsDelivr</a>, qui voit alors votre adresse Internet (IP) et les langues demandées. Ensuite, la traduction se fait dans votre téléphone : ce que vous écrivez ne part pas.</li>
 </ul>
 <h3>Position, appareil photo, notifications</h3>
 <p>Le téléphone vous demande votre accord avant chaque premier usage. Vous pouvez refuser, ou changer d’avis dans les réglages du téléphone. Le reste de l’app continue de marcher.</p>
@@ -90,12 +92,10 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <p>Ils ont été relevés le 23 décembre 2026 dans des listes publiques. Un numéro peut changer : vérifiez-le à votre arrivée. Dans l’Union européenne, le 112 répond partout. En France, le 114 répond par SMS aux personnes qui ne peuvent pas parler ou entendre.</p>
 </section>
 <section id="traductions-fr">
-<h2>Traductions</h2>
-<p>Une partie des traductions est automatique. Elles n’ont pas encore toutes été relues par des personnes dont c’est la langue. Pour une décision médicale importante, demandez un interprète. Vous pouvez signaler une erreur par le contact ci-dessus.</p>
-</section>
-<section id="offres-fr">
-<h2>Offres des partenaires</h2>
-<p>Les cartes et les lieux des partenaires sont des contenus commerciaux, signalés « Offre commerciale » avec le nom du partenaire. Le partenaire les écrit et en est responsable. AMUDDU vérifie la signature de la carte, pas l’exactitude de l’offre. Les exemples fournis avec l’app sont fictifs et le disent. Aucun achat ne se fait dans l’app.</p>
+<h2>Traductions et voix</h2>
+<p>Une partie des traductions est automatique. Elles n’ont pas encore toutes été relues par des personnes dont c’est la langue ; l’app le signale pour les langues les plus fragiles. Pour une décision médicale ou administrative importante, demandez un interprète. Vous pouvez signaler une erreur par le contact ci-dessus.</p>
+<p>La traduction libre est faite par un programme, dans votre téléphone. Elle peut se tromper : l’app propose de relire ce que l’autre personne va comprendre.</p>
+<p>Les voix sont des voix de synthèse, produites par des programmes d’intelligence artificielle. Aucune ne reproduit la voix d’une personne connue. Pour un prix, une heure ou un texte que vous écrivez, c’est la voix de votre téléphone qui parle.</p>
 </section>
 <section id="licences-fr">
 <h2>Sources et licences</h2>
@@ -103,7 +103,9 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <li>Lieux de soins : © les contributeurs d’<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, licence ODbL. Recherche de villes : <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a>.</li>
 <li>Icônes : <a href="https://phosphoricons.com">Phosphor</a>, licence MIT.</li>
 <li>Police des titres : <a href="https://github.com/googlefonts/lexend">Lexend</a>, licence SIL Open Font 1.1.</li>
-<li>Lecture des QR codes : <a href="https://github.com/cozmo/jsQR">jsQR</a>, licence Apache 2.0.</li>
+<li>Voix enregistrées : <a href="https://github.com/supertone-inc/supertonic">Supertonic 3</a>, © Supertone Inc., modèle sous licence OpenRAIL-M ; <a href="https://github.com/hexgrad/kokoro">Kokoro</a>, licence Apache 2.0 (chinois). Pour certaines langues, c’est la voix d’une langue aux sons proches : swahili (voix croate) ; amharique, bambara, wolof (voix indonésienne) ; créole haïtien (voix française) ; kurde (voix turque).</li>
+<li>Lecture des voix : <a href="https://github.com/eshaz/wasm-audio-decoders">opus-decoder</a>, licence MIT, avec libopus, licence BSD.</li>
+<li>Traduction libre : moteur <a href="https://github.com/gregtatum/translations">fxtranslate</a> et modèles <a href="https://github.com/mozilla/translations">Firefox Translations</a> de Mozilla, licence MPL 2.0.</li>
 </ul>
 <p>Le texte complet des licences est dans <a href="licences.txt">licences.txt</a>.</p>
 </section>
@@ -111,7 +113,7 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <h2>Accessibilité</h2>
 <p>AMUDDU suit la taille de texte du téléphone, le mode sombre, le contraste renforcé et la réduction des animations. L’app se lit avec un lecteur d’écran et s’utilise au clavier. Elle a été contrôlée avec des outils automatiques, pas encore par un organisme ni avec des personnes handicapées. La boussole et le dessin au doigt demandent encore de voir l’écran. Un obstacle ? Dites-le par le contact ci-dessus.</p>
 </section>
-<p class="maj">Dernière mise à jour : 23 décembre 2026.</p>
+<p class="maj">Dernière mise à jour : 24 décembre 2026.</p>
 </article>
 
 <article lang="en">
@@ -131,7 +133,8 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <h3>What stays on the phone</h3>
 <ul>
 <li>Your first name, allergies, treatments, blood group, readings and appointments.</li>
-<li>Your folders, photos, contacts’ numbers and partner cards.</li>
+<li>Your folders, photos and contacts’ numbers.</li>
+<li>The phrases you chose or wrote, and their translation.</li>
 <li>The address to show, the saved position and the last directions received, kept for one day.</li>
 <li>Your language, country and settings.</li>
 </ul>
@@ -142,6 +145,7 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <li><b>SOS, “I’m fine”, sending a folder.</b> The message leaves from your phone by text message or WhatsApp. Your operator or WhatsApp carries it, with your position if the message contains it. The position link opens in Google Maps for the person who receives it.</li>
 <li><b>Directions.</b> Your maps app (Apple Maps, Google Maps or another) or OpenStreetMap receives the destination, or the word searched when you tap “Near me”.</li>
 <li><b>Emergency lock screen.</b> The picture is made on your phone. Once saved to Photos, it follows your phone’s settings, iCloud copies for example, and anyone who sees the screen can read it.</li>
+<li><b>Free translation, if you download it.</b> The translation files come from <a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net">jsDelivr</a>, which then sees your Internet (IP) address and the languages requested. After that, translation runs on your phone: what you write is not sent.</li>
 </ul>
 <h3>Position, camera, notifications</h3>
 <p>The phone asks for your agreement before the first use of each. You can refuse, or change your mind in the phone’s settings. The rest of the app keeps working.</p>
@@ -166,12 +170,10 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <p>They were collected on 23 December 2026 from public lists. A number may change: check it when you arrive. In the European Union, 112 works everywhere. In France, 114 answers text messages from people who cannot speak or hear.</p>
 </section>
 <section id="traductions-en">
-<h2>Translations</h2>
-<p>Some translations are automatic. Not all of them have been checked by native speakers yet. For an important medical decision, ask for an interpreter. You can report a mistake through the contact above.</p>
-</section>
-<section id="offres-en">
-<h2>Partner offers</h2>
-<p>Partner cards and places are commercial content, marked “Commercial offer” with the partner’s name. The partner writes them and is responsible for them. AMUDDU checks the card’s signature, not the accuracy of the offer. The examples supplied with the app are fictional and say so. No purchase takes place in the app.</p>
+<h2>Translations and voices</h2>
+<p>Some of the translations are automatic. Not all of them have been reviewed by native speakers yet; the app says so for the most fragile languages. For an important medical or administrative decision, ask for an interpreter. You can report a mistake through the contact above.</p>
+<p>Free translation is done by a program, on your phone. It can be wrong: the app offers to show you what the other person will understand.</p>
+<p>The voices are synthetic, made by artificial intelligence programs. None of them imitates a known person. For a price, a time or a text you write, your phone’s own voice speaks.</p>
 </section>
 <section id="licences-en">
 <h2>Sources and licences</h2>
@@ -179,7 +181,9 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <li>Care places: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ODbL licence. City search: <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a>.</li>
 <li>Icons: <a href="https://phosphoricons.com">Phosphor</a>, MIT licence.</li>
 <li>Heading typeface: <a href="https://github.com/googlefonts/lexend">Lexend</a>, SIL Open Font Licence 1.1.</li>
-<li>QR code reading: <a href="https://github.com/cozmo/jsQR">jsQR</a>, Apache 2.0 licence.</li>
+<li>Recorded voices: <a href="https://github.com/supertone-inc/supertonic">Supertonic 3</a>, © Supertone Inc., model under the OpenRAIL-M licence; <a href="https://github.com/hexgrad/kokoro">Kokoro</a>, Apache 2.0 licence (Chinese). For some languages, the voice of a similar-sounding language is used: Swahili (Croatian voice); Amharic, Bambara, Wolof (Indonesian voice); Haitian Creole (French voice); Kurdish (Turkish voice).</li>
+<li>Voice playback: <a href="https://github.com/eshaz/wasm-audio-decoders">opus-decoder</a>, MIT licence, with libopus, BSD licence.</li>
+<li>Free translation: <a href="https://github.com/gregtatum/translations">fxtranslate</a> engine and Mozilla’s <a href="https://github.com/mozilla/translations">Firefox Translations</a> models, MPL 2.0 licence.</li>
 </ul>
 <p>The full licence texts are in <a href="licences.txt">licences.txt</a>.</p>
 </section>
@@ -187,7 +191,7 @@ a{color:var(--a);text-underline-offset:3px;text-decoration-thickness:1px}a:focus
 <h2>Accessibility</h2>
 <p>AMUDDU follows the phone’s text size, dark mode, increased contrast and reduced motion settings. The app can be read with a screen reader and used with a keyboard. It has been checked with automatic tools, not yet by an independent body or with disabled people. The compass and finger drawing still require seeing the screen. Found an obstacle? Tell us through the contact above.</p>
 </section>
-<p class="maj">Last updated: 23 December 2026.</p>
+<p class="maj">Last updated: 24 December 2026.</p>
 </article>
 </main>
 </body>

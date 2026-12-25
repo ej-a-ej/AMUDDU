@@ -8,7 +8,7 @@ const Wall = {
   async draw(cv) {
     const [W, H] = Wall.size(), g = cv.getContext("2d"), k = W / 390, h = H / k; cv.width = W; cv.height = H; g.scale(k, k);
     try { await Promise.all(["700", "760"].map((w) => document.fonts.load(w + " 30px Lexend"))); } catch (e) {}
-    const F = (w, s) => `${w} ${s}px Lexend, -apple-system, system-ui, sans-serif`, o = other(), l = o === "libre" || !has(o) ? "en" : o, m = Store.me, rtl = dirOf(l) === "rtl", two = l !== LANG;
+    const F = (w, s) => `${w} ${s}px Lexend, -apple-system, system-ui, sans-serif`, o = other(), l = has(o) ? o : "en", m = Store.me, rtl = dirOf(l) === "rtl", two = l !== LG.mine();
     /* la nuit sur la vallée : le haut reste nu, l'horloge du téléphone s'y pose */
     const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#050f0b"); sky.addColorStop(.5, "#0b2a20"); sky.addColorStop(1, "#1b5a40"); g.fillStyle = sky; g.fillRect(0, 0, 390, h);
     let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) { g.globalAlpha = .25 + rnd() * .6; g.fillStyle = "#fff"; g.beginPath(); g.arc(rnd() * 390, rnd() * h * .62, .5 + rnd() * 1.1, 0, 7); g.fill(); } g.globalAlpha = 1;

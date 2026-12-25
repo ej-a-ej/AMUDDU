@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : composants, dessin des écrans, événements. */
 "use strict";
 const Screens = {}, P = {}, A = {}, I = {};
-const TABS = ["home", "espace", "evts", "sante"];
+const TABS = ["home", "parler", "sante", "espace"];
 let TAB = "home";
 
 /* ---------- briques ---------- */
@@ -28,8 +28,10 @@ const segSet = (el) => { const s = el.closest(".seg"); if (!s) return; const b =
 const idle = (f) => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 60);
 
 /* ---------- dessin d'un écran ---------- */
+/* place prise par un titre : les lettres cyrilliques, grecques et éthiopiennes sont plus larges */
+const wide = (t) => Math.round([...t].length * (/[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Ethiopic}\p{Script=Georgian}\p{Script=Armenian}]/u.test(t) ? 1.18 : /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(t) ? 1.8 : 1));
 UI.html = (sc, back) => `<div class="bar" style="--tone:${sc.bar || sc.tone || COL.green}"><div class="bar-in">${back ? `<button class="back" data-a="back" aria-label="${esc(T("home"))}">${icon("caret-left")}</button>` : ""}<span class="bar-t" aria-hidden="true">${esc(sc.title)}</span></div></div>
-  <div class="scroll" data-scroll><header class="head ${sc.hero ? "hero" : ""} ${sc.cls || ""}">${sc.hero || ""}${sc.art ? `<div class="hd-art" aria-hidden="true">${sc.art}</div>` : ""}<div class="head-in">${sc.kicker ? `<p class="kick">${esc(sc.kicker)}</p>` : ""}<h1 style="--n:${[...(sc.big || sc.title)].length}">${esc(sc.big || sc.title)}</h1>${sc.sub ? `<p>${esc(sc.sub)}</p>` : ""}${sc.pill || ""}</div></header><div class="body stagger">${sc.body}</div></div>${sc.foot ? `<div class="foot">${sc.foot}</div>` : ""}`;
+  <div class="scroll" data-scroll><header class="head ${sc.hero ? "hero" : ""} ${sc.cls || ""}">${sc.hero || ""}${sc.art ? `<div class="hd-art" aria-hidden="true">${sc.art}</div>` : ""}<div class="head-in">${sc.kicker ? `<p class="kick">${esc(sc.kicker)}</p>` : ""}<h1 style="--n:${wide(sc.big || sc.title)}">${esc(sc.big || sc.title)}</h1>${sc.sub ? `<p>${esc(sc.sub)}</p>` : ""}${sc.pill || ""}</div></header><div class="body stagger">${sc.body}</div></div>${sc.foot ? `<div class="foot">${sc.foot}</div>` : ""}`;
 UI.mount = (el, sc, back, keep) => {
   const old = keep && $(".scroll", el) ? el._y || 0 : 0;
   el.style.setProperty("--tone", sc.tone || COL.green); el.style.setProperty("--bar", sc.bar || sc.tone || COL.green); el.innerHTML = UI.html(sc, back); el.classList.toggle("has-foot", !!sc.foot);
@@ -67,9 +69,9 @@ UI.tab = (t, silent) => {
 };
 /* barre d'onglets : la pastille s'étire vers l'onglet touché */
 UI.bar = (first) => {
-  const b = $("#tabbar"), ic = { home: "house", espace: "user-circle", evts: "ticket", sante: "heartbeat" }, name = { home: T("home"), espace: N(0), evts: N(1), sante: N(2) }, col = { home: COL.green, espace: COL.green, evts: COL.ochre, sante: COL.plum };
-  /* noms courts, là où le nom entier serait coupé */
-  Object.assign(name, { de: { evts: "Events" }, ru: { espace: "Моё" } }[LG.code()]);
+  const b = $("#tabbar"), ic = { home: "house", parler: "chats-circle", sante: "heartbeat", espace: "user-circle" }, name = { home: T("home"), parler: U("tabTalk"), sante: N(2), espace: N(0) }, col = { home: COL.green, parler: COL.ochre, sante: COL.plum, espace: COL.green };
+  /* nom court, là où le nom entier serait coupé */
+  if (LG.code() === "ru") name.espace = "Моё";
   if (!b._l || b._l !== LG.code() + LG.cache.edit || first) { b._l = LG.code() + LG.cache.edit; b.innerHTML = `<i class="blob"></i>` + TABS.map((t) => `<button data-a="tab" data-v="${t}"><span class="ti">${icon(ic[t], "o")}${icon(ic[t] + "-f", "f")}</span><span class="tl">${esc(name[t])}</span></button>`).join(""); UI.b1 = null; idle(() => $$(".tl", b).forEach((e) => { const r = e.clientWidth / e.scrollWidth; if (r < 1) e.style.fontSize = `calc(min(.68rem,13.5px)*${Math.max(.84, r - .01).toFixed(3)})`; })); }
   const bs = $$("button", b), k = TABS.indexOf(TAB), t = bs[k]; bs.forEach((x, i) => { x.classList.toggle("on", i === k); x.setAttribute("aria-current", i === k ? "page" : "false"); });
   b.style.setProperty("--tone", col[TAB]); const blob = $(".blob", b), go = () => { const l = UI.b1.x, r = UI.b2.x; blob.style.transform = `translate3d(${l}px,0,0)`; blob.style.width = (r - l) + "px"; };
@@ -77,7 +79,7 @@ UI.bar = (first) => {
   const fwd = L > UI.b1.x; UI.b1.to(L, { d: .82, r: fwd ? .46 : .26 }); UI.b2.to(R, { d: .82, r: fwd ? .26 : .46 });
 };
 UI.sync = () => { const deep = Nav.stack.some((l) => !l.gone), ong = !!S.get("k2-ong", false); document.body.classList.toggle("deep", deep); document.body.classList.toggle("ong", ong); const top = Nav.top(), tone = (top && !top.gone && (top.sc.bar || top.sc.tone)) || Screens.tones[TAB]; document.documentElement.style.setProperty("--top", tone); const m = $("#tc"); m && m.setAttribute("content", tone); };
-UI.all = () => { document.documentElement.lang = LANG; document.documentElement.dir = LG.dir(); document.title = "AMUDDU, " + U("tagline").replace(/^./, (c) => c.toLocaleLowerCase(LOCALE[LANG])); if (UI.hold) UI.stale = true; else { TABS.forEach((t) => { const v = UI.view(t); if (t === TAB) UI.mount(v, Screens[t]({}), false, true); else v.innerHTML = ""; }); Nav.stack.forEach((l) => UI.draw(l, true)); } UI.bar(true); $("#sos span").textContent = "SOS"; UI.sync(); };
+UI.all = () => { document.documentElement.lang = pageLang(); document.documentElement.dir = LG.dir(); document.title = "AMUDDU, " + U("tagline").replace(/^./, (c) => c.toLocaleLowerCase(LOCALE[LANG])); if (UI.hold) UI.stale = true; else { TABS.forEach((t) => { const v = UI.view(t); if (t === TAB) UI.mount(v, Screens[t]({}), false, true); else v.innerHTML = ""; }); Nav.stack.forEach((l) => UI.draw(l, true)); } UI.bar(true); $("#sos span").textContent = "SOS"; UI.sync(); };
 
 /* transitions globales : langue (fondu) et thème (cercle) */
 function morph(fn, at) {
@@ -94,8 +96,8 @@ const Theme = {
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", Theme.apply);
 async function setLang(code) {
   const p = LG.packs(), own = p[code] && p[code].perso, base = own ? (LANGS.includes(p[code].base) ? p[code].base : "en") : code;
-  if (!has(base) || (own && p[code].builtin && !has("afrique"))) await need(base, own && p[code].builtin ? "afrique" : null);
-  AMU.visit = ""; S.set("k2-lg-on", own ? code : null); LANG = base; S.put("medical-traveler-language", LANG); LG.load(); Kb.lang = null; morph(() => UI.all());
+  await need(base, own ? code : null); if (known(code)) langUsed(code);
+  AMU.visit = AMU.own = ""; S.set("k2-lg-on", own ? code : null); LANG = base; S.put("medical-traveler-language", LANG); LG.load(); Kb.lang = null; morph(() => UI.all());
 }
 
 /* ---------- événements ---------- */
@@ -122,10 +124,11 @@ Object.assign(A, {
   tab: (b, v) => { haptic(); UI.tab(v); },
   go: (b, v) => Nav.push(v),
   kb: (b) => { const t = $("input,textarea", b.closest(".field,.ask-f")); if (Kb.target === t) Kb.close(); else if (t) Kb.open(t); },
-  say: (b) => { if (Voice.on && b.classList.contains("on")) { Voice.stop(); b.classList.remove("on"); return; } haptic(); $$("[data-a=say].on").forEach((x) => x.classList.remove("on")); const [t, l] = A.sayText(b); if (Voice.say(t, l, () => b.classList.remove("on"))) b.classList.add("on"); }
+  say: (b) => { if (Voice.on && b.classList.contains("on")) { Voice.stop(); b.classList.remove("on"); return; } haptic(); $$("[data-a=say].on").forEach((x) => x.classList.remove("on")); const [t, l] = A.sayText(b), done = () => b.classList.remove("on"), ids = b.dataset.ids; b.classList.add("on"); if (!(ids ? Voice.play(ids.split("+"), l, { text: t, done, again: true }) : Voice.say(t, l, done))) done(); }
 });
 A.sayText = (b) => [b.dataset.text || "", b.dataset.lang || LANG];
-const sayBtn = (text, lang, cls = "") => `<button class="say ${cls}" data-a="say" data-text="${esc(text)}" data-lang="${lang}" aria-label="${esc(T("readAloud"))}"><span class="eq"><i></i><i></i><i></i></span>${icon("speaker-high")}</button>`;
+/* ids : les prises enregistrées de ce texte, s'il y en a */
+const sayBtn = (text, lang, cls = "", ids) => ids && ids.length ? `<button class="say ${cls}" data-a="say" data-ids="${ids.join("+")}" data-text="${esc(text)}" data-lang="${lang}" aria-label="${esc(T("readAloud"))}">${eqs}${icon("speaker-high")}</button>` : `<button class="say ${cls}" data-a="say" data-text="${esc(text)}" data-lang="${lang}" aria-label="${esc(T("readAloud"))}"><span class="eq"><i></i><i></i><i></i></span>${icon("speaker-high")}</button>`;
 
 /* ---------- corriger les textes : on touche un mot, on le réécrit ---------- */
 const LangEdit = {

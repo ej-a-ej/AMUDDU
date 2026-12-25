@@ -1,5 +1,6 @@
 {
   "actif": true,
+  "contact": "",
   "chercher": "https://nominatim.openstreetmap.org/search",
   "lieux": [
     "https://overpass-api.de/api/interpreter",

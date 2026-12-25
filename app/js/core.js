@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "3.0.3";
+const D = AMU.base, VERSION = "3.0.4";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
 Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {} });

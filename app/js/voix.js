@@ -1,56 +1,78 @@
 /* AMUDDU : les voix. Chaque phrase est enregistrée une fois pour toutes, un paquet par langue (voix/, liste : js/voix-liste.js).
    Un paquet est gardé sur le téléphone dès qu'il a servi : la voix marche ensuite sans réseau. Sans paquet, la voix du téléphone prend le relais.
-   Les paquets pèsent lourd (40 Mo en tout) : ailleurs que sur GitHub, l'app les prend quand même chez GitHub, pour ne pas épuiser l'hébergement du site. © E.J.A. */
+   Des phrases ajoutées plus tard arrivent dans un petit supplément (AMU.voixPlus) : le gros paquet déjà gardé n'est pas repris.
+   Les paquets pèsent lourd (50 Mo en tout) : ailleurs que sur GitHub, l'app les prend quand même chez GitHub, pour ne pas épuiser l'hébergement du site. © E.J.A. */
 "use strict";
 const Voix = {
-  liste: AMU.voix || {}, neuf: AMU.voixNeuf || {}, ok: false, packs: new Map(), clips: new Map(), CACHE: "app-amuddu-voix", el: null, dec: null,
-  has: (l) => !!Voix.liste[l],
-  file: (l) => "voix/" + Voix.liste[l][0],
-  size: (ls = Object.keys(Voix.liste)) => ls.reduce((n, l) => n + (Voix.has(l) ? Voix.liste[l][1] : 0), 0) / 1048576,
+  liste: AMU.voix || {}, plus: AMU.voixPlus || {}, neuf: AMU.voixNeuf || {}, meme: AMU.voixMeme || {}, ok: false, packs: new Map(), clips: new Map(), CACHE: "app-amuddu-voix", el: null, dec: null, vieux: new Set(), venir: new Map(),
+  /* une langue qui s'écrit de deux façons (tachelhit) n'a qu'une voix */
+  de: (l) => Voix.meme[l] || l,
+  has: (l) => !!Voix.liste[Voix.de(l)],
+  /* les fichiers d'une langue : ses phrases, puis son supplément s'il y en a un */
+  files: (l) => [Voix.liste, Voix.plus].map((t) => t[Voix.de(l)]).filter(Boolean),
+  size: (ls = Object.keys(Voix.liste)) => ls.reduce((n, l) => n + Voix.files(l).reduce((t, f) => t + f[1], 0), 0) / 1048576,
   box: async () => { try { return "caches" in window ? await caches.open(Voix.CACHE) : null; } catch (e) { return null; } },
   /* les langues déjà gardées sur ce téléphone */
-  async kept() { const c = await Voix.box(); if (!c) return []; const f = new Set((await c.keys()).map((r) => r.url.split("/").pop())); return Object.keys(Voix.liste).filter((l) => f.has(Voix.liste[l][0])); },
+  async kept() { const c = await Voix.box(); if (!c) return []; const f = new Set((await c.keys()).map(Voix.nom)); return Object.keys(Voix.liste).filter((l) => Voix.files(l).every((x) => f.has(x[0]))); },
   /* d'où viennent les paquets : GitHub d'abord, puis le site lui-même. « Tout garder » ne se sert que chez le premier */
   loin: "https://ej-a-ej.github.io/AMUDDU/app/",
-  async net(l, keep) {
-    const u = Voix.file(l), ici = /(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname), b = ici ? [""] : keep ? [Voix.loin] : [Voix.loin, ""];
+  async net(u, keep) {
+    const ici = /(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname), b = ici ? [""] : keep ? [Voix.loin] : [Voix.loin, ""];
     for (const x of b) try { const r = await fetch(x + u); if (r.ok) return r; } catch (e) {} throw new Error(u);
   },
   /* keep : pour « tout garder », un paquet qui n'a pas pu être rangé (mémoire pleine, réseau coupé en route) ne compte pas */
-  async fetch(l, keep) {
-    const c = await Voix.box(), u = Voix.file(l); let r = c && await c.match(u); if (r) return r; r = await Voix.net(l, keep);
+  async prendre(f, keep) {
+    const c = await Voix.box(), u = "voix/" + f; let r = c && await c.match(u); if (r) return r; r = await Voix.net(u, keep);
     if (keep) { if (!c) throw new Error("caches"); await c.put(u, r); return r; }
     if (c) await c.put(u, r.clone()).catch(() => {}); return r;
   },
+  /* tout ce qu'il faut pour une langue */
+  fetch: (l, keep) => Promise.all(Voix.files(l).map((f) => Voix.prendre(f[0], keep))),
   /* la langue d'un paquet gardé, d'après son nom ; et le paquet de la version d'avant, tant que le nouveau n'est pas arrivé */
-  lang: (r) => r.url.split("/").pop().replace(/-[0-9a-f]+\.bin$/, ""),
-  async old(l) { const c = await Voix.box(); if (!c || await c.match(Voix.file(l))) return null; const k = (await c.keys()).find((r) => Voix.lang(r) === l); return k ? c.match(k) : null; },
+  nom: (r) => r.url.split("/").pop(),
+  lang: (n) => n.replace(/-[0-9a-f]+\.bin$/, ""),
+  async old(l) { const c = await Voix.box(), k = Voix.de(l); if (!c || await c.match("voix/" + Voix.liste[k][0])) return null; const r = (await c.keys()).find((x) => Voix.lang(Voix.nom(x)) === k); return r ? c.match(r) : null; },
   /* un paquet : en-tête AMV1, nombre de prises, puis pour chacune son nom, ses morceaux et leur taille ; les sons suivent */
   read(b) {
     const v = new DataView(b), m = new Map(); if (v.getUint32(0) !== 0x414D5631) throw new Error("voix"); let n = v.getUint16(4, true), i = 6; const t = [];
     while (n--) { const id = String.fromCharCode(v.getUint8(i)) + v.getUint8(i + 1), k = v.getUint8(i + 2), z = []; i += 3; for (let j = 0; j < k; j++, i += 2) z.push(v.getUint16(i, true)); t.push([id, z]); }
     for (const [id, z] of t) m.set(id, z.map((s) => { const p = new Uint8Array(b, i, s); i += s; return p; })); return m;
   },
+  lire: (r) => r.arrayBuffer().then(Voix.read),
+  /* le téléphone n'a que le paquet d'avant, ou il manque le supplément : va chercher le reste. Vrai dès que la voix est complète */
+  suite(l) {
+    let n = Voix.venir.get(l); if (n) return n;
+    n = Voix.old(l).catch(() => null).then(async (o) => {
+      const f = Voix.files(l), ici = !o && await Voix.packs.get(l), a = await Promise.all((ici ? f.slice(1) : f).map((x) => Voix.prendre(x[0]).then(Voix.lire))), m = new Map([ici || [], ...a].flatMap((x) => [...x])); Voix.vieux.delete(l); Voix.packs.delete(l); Voix.packs.set(l, Promise.resolve(m));
+      /* des phrases ont changé : les sons déjà préparés avec l'ancien paquet ne servent plus */
+      if (o) for (const [k, u] of Voix.clips) if (k.startsWith(l + ":") && !(Voix.el && Voix.el.src === u)) { URL.revokeObjectURL(u); Voix.clips.delete(k); } return true;
+    }).catch(() => false).finally(() => Voix.venir.delete(l)); Voix.venir.set(l, n); return n;
+  },
   get(l) {
     if (!Voix.has(l)) return Promise.resolve(null); let p = Voix.packs.get(l); if (p) { Voix.packs.delete(l); Voix.packs.set(l, p); return p; }
-    p = Voix.old(l).catch(() => null).then((o) => {
-      if (!o) return Voix.fetch(l).then((r) => r.arrayBuffer()).then(Voix.read);
+    p = (async () => {
       /* app mise à jour puis ouverte sans réseau : l'ancien paquet parle encore, sauf pour les phrases dont le texte a changé. Le nouveau arrive derrière */
-      Voix.fetch(l).then(() => Voix.old(l)).then((x) => { if (x) return; if (Voix.packs.get(l) === p) Voix.packs.delete(l); for (const [k, u] of Voix.clips) if (k.startsWith(l + ":")) { URL.revokeObjectURL(u); Voix.clips.delete(k); } }).catch(() => {});
-      return o.arrayBuffer().then(Voix.read).then((m) => { (Voix.neuf[l] || "").split(" ").forEach((k) => m.delete(k)); return m; });
-    }).catch(() => { Voix.packs.delete(l); return null; }); Voix.packs.set(l, p); if (Voix.packs.size > 4) Voix.packs.delete(Voix.packs.keys().next().value); return p;
+      const k = Voix.de(l), o = await Voix.old(l).catch(() => null), m = await Voix.lire(o || await Voix.prendre(Voix.liste[k][0])); if (o) (Voix.neuf[k] || "").split(" ").forEach((x) => m.delete(x));
+      const q = Voix.plus[k], c = q && await Voix.box(), z = c && await c.match("voix/" + q[0]); if (z) for (const [i, x] of await Voix.lire(z)) m.set(i, x);
+      if (o || q && !z) { Voix.vieux.add(l); Voix.suite(l); } else Voix.vieux.delete(l); return m;
+    })().catch(() => { Voix.packs.delete(l); return null; }); Voix.packs.set(l, p); if (Voix.packs.size > 4) Voix.packs.delete(Voix.packs.keys().next().value); return p;
   },
   decoder() {
     return Voix.dec || (Voix.dec = AMU.load("js/opus.js").then(async (ok) => { if (!ok) throw 0; const d = new window["opus-decoder"].OpusDecoder({ sampleRate: 24000, channels: 1, streamCount: 1, coupledStreamCount: 0, channelMappingTable: [0], preSkip: 0 }); await d.ready; return d; }).catch(() => { Voix.dec = null; return null; }));
   },
-  /* une ou plusieurs prises à la suite (« Je cherche » + « la pharmacie »), rendues en son lisible partout */
+  /* une ou plusieurs prises à la suite (« Je cherche » + « la pharmacie »), rendues en son lisible partout. Vide : pas de prise ; null : le paquet n'a pas pu venir */
   async clip(l, ids) {
     const key = l + ":" + ids.join("+"), old = Voix.clips.get(key); if (old) return old;
-    const [m, d] = await Promise.all([Voix.get(l), Voix.decoder()]); if (!m || !d || ids.some((i) => !m.has(i))) return "";
-    const run = async () => { const a = []; for (const i of ids) { await d.reset(); const x = d.decodeFrames(m.get(i)).channelData[0]; a.push(ids.length > 1 ? Voix.trim(x, i !== ids[0], i !== ids[ids.length - 1]) : x.slice(156)); } return a; };
+    let [m, d] = await Promise.all([Voix.get(l), Voix.decoder()]);
+    /* phrase absente du paquet d'avant, ou du gros paquet sans son supplément : on attend la suite, au lieu de changer de voix */
+    if (m && ids.some((i) => !m.has(i)) && Voix.vieux.has(l)) { if (!await Voix.suite(l)) return null; m = await Voix.get(l); }
+    if (!m) return null; if (!d || ids.some((i) => !m.has(i))) return "";
+    const run = async () => { const a = [], z = ids.length - 1; for (let n = 0; n <= z; n++) { await d.reset(); const x = d.decodeFrames(m.get(ids[n])).channelData[0]; a.push(z ? Voix.trim(x, n > 0, n < z) : x.slice(156)); if (n < z && !(Voix.MOT.test(ids[n]) && Voix.MOT.test(ids[n + 1]))) a.push(new Float32Array(9600)); } return a; };
     const job = Voix.q = (Voix.q || Promise.resolve()).then(run, run), u = URL.createObjectURL(Voix.wav(await job)); Voix.clips.set(key, u);
     if (Voix.clips.size > 40) { const k = Voix.clips.keys().next().value; URL.revokeObjectURL(Voix.clips.get(k)); Voix.clips.delete(k); } return u;
   },
+  /* un début et son mot s'enchaînent ; entre deux phrases, ou deux étapes d'un chemin, la voix respire */
+  MOT: /^[sw]/,
   trim(x, head, tail) { const on = (i) => Math.abs(x[i]) > .012; let a = 156, b = x.length; if (head) while (a < b && !on(a)) a++; if (tail) while (b > a && !on(b - 1)) b--; return x.slice(Math.max(156, a - 240), Math.min(x.length, b + (tail ? 700 : 0))); },
   wav(parts) {
     const n = parts.reduce((s, p) => s + p.length, 0), b = new DataView(new ArrayBuffer(44 + n * 2)), w = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
@@ -71,7 +93,7 @@ const Voix = {
     }; Voix.busy = run(); try { return await Voix.busy; } finally { Voix.busy = null; }
   },
   /* un paquet remplacé par une nouvelle version n'est effacé qu'une fois le nouveau rangé : sans réseau, l'ancienne voix reste */
-  async tidy() { const c = await Voix.box(); if (!c) return; const ks = await c.keys(), f = new Set(ks.map((r) => r.url.split("/").pop())); for (const r of ks) { const v = Voix.liste[Voix.lang(r)]; if (!v || (r.url.split("/").pop() !== v[0] && f.has(v[0]))) await c.delete(r); } },
+  async tidy() { const c = await Voix.box(); if (!c) return; const ks = await c.keys(), f = new Set(ks.map(Voix.nom)), bon = new Map([...Object.values(Voix.liste), ...Object.values(Voix.plus)].map((v) => [Voix.lang(v[0]), v[0]])); for (const r of ks) { const n = Voix.nom(r), v = bon.get(Voix.lang(n)); if (!v || n !== v && f.has(v)) await c.delete(r); } },
   /* ma langue et celle d'en face d'abord, dès que l'app est tranquille */
   async warm() { for (const l of [other(), LG.mine()]) if (Voix.has(l)) await Voix.fetch(l).catch(() => {}); }
 };
@@ -90,8 +112,8 @@ const Voice = {
     return Voice.list().filter((v) => v.localService !== false && tag(v).split("-")[0] === two).sort((a, b) => note(b) - note(a))[0];
   },
   can: (l) => Voix.has(l) || !!Voice.best(l),
-  say(text, lang, done, quiet, slow) {
-    Voice.stop(); const none = () => { if (!quiet) UI.toast(U("vcNone"), "speaker-slash", 3600); done && done(); return false; }; if (!text || !window.speechSynthesis) return none();
+  say(text, lang, done, quiet, slow, net) {
+    Voice.stop(); const none = () => { if (!quiet) UI.toast(U(net ? "wrFail" : "vcNone"), "speaker-slash", 3600); done && done(); return false; }; if (!text || !window.speechSynthesis) return none();
     const vs = Voice.list(), v = Voice.best(lang); if (vs.length && !v) return none();
     const u = new SpeechSynthesisUtterance(text); u.lang = v ? v.lang : LOCALE[lang] || tagOf(lang) || "en-GB"; if (v) u.voice = v; u.rate = (slow ? .68 : .94) * Voice.rate(); const n = Voice.n; u.onend = u.onerror = () => { if (n === Voice.n) Voice.stop(); };
     Voice.on = true; Voice.fin = done; speechSynthesis.speak(u); if (!speechSynthesis.speaking && !speechSynthesis.pending) { Voice.on = false; Voice.fin = null; return none(); } return true;
@@ -99,8 +121,10 @@ const Voice = {
   /* une phrase enregistrée ; touchée deux fois de suite, elle est redite plus lentement */
   play(ids, l, o = {}) {
     const key = l + ids, now = Date.now(), slow = o.again && Voice.last === key && now - Voice.at < 9000 && !Voice.slowed; Voice.last = key; Voice.at = now; Voice.slowed = !!slow; Voice.stop(); const n = Voice.n, end = () => { if (n === Voice.n) Voice.stop(); };
-    if (!Voix.has(l)) return Voice.say(o.text, l, o.done, o.quiet, slow); Voix.prime(); Voice.on = true; Voice.fin = o.done;
-    Voix.clip(l, ids).catch(() => "").then((u) => { if (n !== Voice.n) return; if (!u) { Voice.fin = null; return Voice.say(o.text, l, o.done, o.quiet, slow); } const e = Voix.player(); e.src = u; e.defaultPlaybackRate = e.playbackRate = (slow ? .7 : 1) * Voice.rate(); e.onended = e.onerror = end; e.onpause = () => e.ended || end(); const p = e.play(); p && p.catch(end); });
+    if (!Voix.has(l)) return Voice.say(o.text, l, o.done, o.quiet, slow); Voix.prime(); Voice.on = true;
+    /* la voix se fait attendre (premier téléchargement de cette langue) : le bouton le montre. Au bout de huit secondes, la voix du téléphone, s'il y en a une, prend la parole ; sinon on patiente un peu plus, puis on le dit */
+    const w = o.wait && setTimeout(() => o.wait(true), 260), ici = () => { if (o.wait) { clearTimeout(w); o.wait(false); } }; Voice.fin = () => { ici(); o.done && o.done(); };
+    Promise.race([Voix.clip(l, ids).catch(() => null), wait(Voice.best(l) ? 8000 : 25000).then(() => null)]).then((u) => { if (n !== Voice.n) return; ici(); if (!u) { Voice.fin = null; return Voice.say(o.text, l, o.done, o.quiet, slow, u === null); } const e = Voix.player(); e.src = u; e.defaultPlaybackRate = e.playbackRate = (slow ? .7 : 1) * Voice.rate(); e.onended = e.onerror = end; e.onpause = () => e.ended || end(); const p = e.play(); p && p.catch(end); });
     return true;
   },
   /* couper la voix rend toujours la main au bouton qui l'avait lancée */

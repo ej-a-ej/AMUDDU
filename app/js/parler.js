@@ -6,7 +6,7 @@ const CJK = (l) => /^(zh|ja)$/.test(l), LATIN = /^[\p{Script=Latin}\p{Script=Cyr
 const Say = {
   d: (l) => Dico[l] || Dico.en,
   raw(x, l) {
-    const d = Say.d(l); if (typeof x === "number") return d.p[x] || ""; if (typeof x === "string") return x[0] === "W" ? up1(d.w[+x.slice(1)] || "") : x[0] === "w" ? (D.WAY[l] || D.WAY.en)[DW[x][0]] : mins(+x.slice(1), tagOf(l) || "en", "long");
+    const d = Say.d(l); if (typeof x === "number") return d.p[x] || ""; if (typeof x === "string") return x[0] === "W" ? up1(d.w[+x.slice(1)] || "") : x[0] === "w" ? (D.WAY[l] || D.WAY.en)[DW[x][0]] : mins(+x.slice(1), l, "long");
     if (x.t !== undefined) return x.l === l ? x.t : x.z || x.t;
     if (x.s !== undefined) return Say.join(x.s === 0 && x.w === 2 && d.pl ? d.pl : d.s[x.s], d.w[x.w], l);
     const loc = locOf(l) + "-u-nu-latn"; if (x.h !== undefined) return new Intl.DateTimeFormat(loc, { hour: "numeric", minute: "2-digit" }).format(new Date(2026, 0, 5, x.h, x.m));
@@ -21,7 +21,7 @@ const Say = {
   has: (x, l) => typeof x === "number" ? !!Say.d(l).p[x] : typeof x === "string" ? x[0] !== "W" || !!Say.d(l).w[+x.slice(1)] : x && x.s !== undefined ? !!(Say.d(l).s[x.s] && Say.d(l).w[x.w]) : true,
   both: (x, a = LG.mine(), b = other()) => Say.has(x, a) && Say.has(x, b),
   /* les prises enregistrées de cette phrase ; vide : la voix du téléphone lit le texte */
-  ids(x, l) { if (typeof x === "number") return ["p" + x]; if (typeof x === "string") return x[0] === "W" ? ["w" + x.slice(1)] : x[0] === "w" ? ["v" + DW[x][0]] : null; if (x.s === undefined) return null; const s = x.s === 0 && x.w === 2 && Say.d(l).pl ? "s8" : "s" + x.s; return /^…/.test(Say.d(l).s[x.s] || "") ? ["w" + x.w, s] : [s, "w" + x.w]; },
+  ids(x, l) { if (typeof x === "number") return ["p" + x]; if (typeof x === "string") return x[0] === "W" ? ["w" + x.slice(1)] : x[0] === "w" ? ["v" + DW[x][0]] : minIds(+x.slice(1)); if (x.s === undefined) return null; const s = x.s === 0 && x.w === 2 && Say.d(l).pl ? "s8" : "s" + x.s; return /^…/.test(Say.d(l).s[x.s] || "") ? ["w" + x.w, s] : [s, "w" + x.w]; },
   voice(x, l, o = {}) { const nom = x === 56 && o.nom && Store.me.prenom && Voice.best(l), ids = nom ? null : Say.ids(x, l), text = Say.text(x, l, nom ? true : l === LG.mine()); return ids ? Voice.play(ids, l, { text, ...o }) : Voice.say(text, l, o.done, o.quiet); },
   icon: (x) => typeof x === "number" ? PLAN.di[x] : typeof x === "string" ? (DW[x] ? DW[x][1] : x[0] === "W" ? PLAN.wi[+x.slice(1)] : "person-simple-walk") : x.w !== undefined ? PLAN.wi[x.w] : x.t !== undefined ? "pencil-line" : x.h !== undefined ? "clock" : "tag",
   key: (x) => typeof x === "number" ? "" + x : x.s !== undefined ? x.s + "." + x.w : "", from(k) { const [a, b] = String(k).split(".").map(Number); return b === undefined || isNaN(b) ? a : { s: a, w: b }; },
@@ -53,7 +53,7 @@ const railTo = (el) => { const r = $(".rail", el), c = r && $(".chip.on", r); if
 P.rayon = (i) => group(...shelf(i).map((n) => phrase(n, RC[i]))) + drafts();
 Screens.rayon = ({ i }) => ({ tone: RC[i], title: shelfName(i), art: Art.talk, body: `<div class="rail" data-scroll-x>${PLAN.rayons.map(([ic], n) => shelf(n).length ? chip(icon(ic) + `<span>${esc(shelfName(n))}</span>`, n === i, "rayon", n) : "").join("")}</div>${part("pair")}<div class="rail-l" data-part="rayon" data-arg="${i}">${P.rayon(i)}</div>`, after: railTo });
 A.phrase = (b, v) => { const x = Say.from(v); Say.keep(x); A.duo(b, null, null, x); setTimeout(() => redraw("recents"), 700); };
-A.hear = (b, v) => { const x = Say.from(v), on = b.classList.contains("on"); haptic(); $$(".say.on").forEach((e) => e.classList.remove("on")); if (on && Voice.on) { Voice.stop(); return; } Say.keep(x); b.classList.add("on"); if (!Say.voice(x, other(), { again: true, done: () => b.classList.remove("on") })) b.classList.remove("on"); };
+A.hear = (b, v) => { const x = Say.from(v), on = b.classList.contains("on"); haptic(); if (on && b.classList.contains("wait")) return; $$(".say.on").forEach((e) => e.classList.remove("on")); if (on && Voice.on) { Voice.stop(); return; } Say.keep(x); b.classList.add("on"); if (!Say.voice(x, other(), { again: true, wait: (y) => b.classList.toggle("wait", y), done: () => b.classList.remove("on") })) b.classList.remove("on"); };
 
 /* ---------- composer : un début, un mot en images ---------- */
 const Comp = { s: 1, w: 0, g: 0, words: () => PLAN.debuts[Comp.s][1].filter((w) => Say.both({ s: Comp.s, w })), groups: () => PLAN.mots.map((m, i) => [i, m]).filter(([, m]) => Comp.words().some((w) => w >= m[1] && w < m[2])), fix() { if (!Comp.words().length) { const i = PLAN.debuts.findIndex(([, l], s) => l.some((w) => Say.both({ s, w }))); if (i < 0) return; Comp.s = i; } const ws = Comp.words(), gs = Comp.groups(); if (!gs.some(([i]) => i === Comp.g)) Comp.g = gs[0][0]; const [, a, b] = PLAN.mots[Comp.g]; if (!ws.includes(Comp.w)) Comp.w = ws.find((w) => w >= a && w < b) ?? ws[0]; } };

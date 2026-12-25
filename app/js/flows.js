@@ -92,7 +92,9 @@ A.compasslost = (b) => { const p = Lost.pos(); Compass.open(b, p.lat, p.lon, Los
 /* ---------- la réponse : un chemin, composé touche après touche par la personne qui aide ---------- */
 /* flèches, minutes de marche et transports servent autant de fois qu'il faut ; « je vous accompagne » et « je ne sais pas », une seule */
 const WK = ["arrow-left", "arrow-up", "arrow-right", "arrow-down", 5, 10, 20, "taxi", "bus", "train", "handshake", "question"], ONCE = 10;
-const mins = (n, l, d = "short") => { try { return new Intl.NumberFormat(l + "-u-nu-latn", { style: "unit", unit: "minute", unitDisplay: d }).format(n); } catch (e) { return n + " min"; } };
+const mins = (n, l, d = "short") => { if (PLAN.min[l]) return PLAN.min[l].replace("#", n); try { return new Intl.NumberFormat((tagOf(l) || "en") + "-u-nu-latn", { style: "unit", unit: "minute", unitDisplay: d }).format(n); } catch (e) { return n + " min"; } };
+/* les prises des minutes : de cinq en cinq jusqu'à soixante ; au-delà, « soixante minutes » puis le reste */
+const minIds = (n) => n > 60 ? ["m60", ...minIds(n - 60)] : ["m" + n];
 const Way = {
   key: "k2-lost-way",
   /* gardé un jour, puis effacé : un vieil itinéraire serait trompeur */
@@ -101,11 +103,13 @@ const Way = {
   steps: (r) => r.reduce((a, i, n) => { const m = WK[i] > 0 ? WK[i] : 0, p = a[a.length - 1]; if (m && p && p.m) { p.m += m; p.n.push(n); } else a.push({ i, m, n: [n] }); return a; }, []),
   text: (s, l, d) => s.m ? mins(s.m, l, d) : (D.WAY[l] || D.WAY.en)[s.i < 4 ? s.i + 1 : s.i - 2],
   say: (r, l) => Way.steps(r).map((s) => Way.text(s, l, "long")).join(". ") + ".",
+  /* le même chemin, dit par la voix enregistrée, une étape après l'autre */
+  ids: (r) => Way.steps(r).flatMap((s) => s.m ? minIds(s.m) : ["v" + (s.i < 4 ? s.i + 1 : s.i - 2)]),
   /* ids : chaque étape garde son identité d'un dessin à l'autre, et peut être retirée */
   html: (r, w, l, ids) => `<ol class="way"><li class="w0" aria-hidden="true" data-id="w0"><i class="nd"></i></li>${Way.steps(r).map((s) => { const t = esc(Way.text(s, l)); return `<li class="${s.m ? "wm" : ""}" ${ids ? `data-id="s${ids[s.n[0]]}"` : ""}><i class="nd">${icon(s.m ? "person-simple-walk" : WK[s.i])}</i><b>${t}</b>${ids ? `<button class="wx" data-n="${s.n}" aria-label="${esc(O(87))} : ${t}">${icon("x")}</button>` : ""}</li>`; }).join("")}<li class="w1" data-id="w1"><i class="nd">${icon(LI[w])}</i><b>${esc(cap((D.LOST[l] || D.LOST.en)[2][w]))}</b></li></ol>`
 };
 /* sur l'écran « Je suis perdu·e » : l'itinéraire reçu, dans ma langue, à relire en marchant */
-P.lostway = () => { const o = Way.get(); return !o || o.r.every((i) => i === 11) ? "" : `<div class="lcard wayc"><div class="way-h"><div><h2>${esc(O(51))}</h2><small><bdi>${hm(new Date(o.t))}</bdi></small></div>${sayBtn(Way.say(o.r, LG.mine()), LG.mine())}</div>${Way.html(o.r, o.w, LG.mine())}<div class="way-f"><button data-a="lostshow" data-v="keep">${icon("pencil-simple")}<span>${esc(U("edit"))}</span></button><button data-a="wayclr">${icon("trash")}<span>${esc(O(87))}</span></button></div></div>`; };
+P.lostway = () => { const o = Way.get(); return !o || o.r.every((i) => i === 11) ? "" : `<div class="lcard wayc"><div class="way-h"><div><h2>${esc(O(51))}</h2><small><bdi>${hm(new Date(o.t))}</bdi></small></div>${sayBtn(Way.say(o.r, LG.mine()), LG.mine(), "", Way.ids(o.r))}</div>${Way.html(o.r, o.w, LG.mine())}<div class="way-f"><button data-a="lostshow" data-v="keep">${icon("pencil-simple")}<span>${esc(U("edit"))}</span></button><button data-a="wayclr">${icon("trash")}<span>${esc(O(87))}</span></button></div></div>`; };
 const wayUndo = (back) => UI.toast(T("replyClear"), "trash", 5000, { label: T("cancel"), do: back });
 A.wayclr = async (b) => { const o = S.get(Way.key, null); S.del(Way.key); haptic(12); await collapse(b.closest(".wayc")); redraw("lostway"); wayUndo(() => { S.set(Way.key, o); redraw("lostway"); }); };
 /* v = "keep" : on reprend l'itinéraire affiché ; sinon la question est neuve, et l'ancien reste gardé tant que rien n'est touché */
@@ -117,12 +121,12 @@ A.lostshow = (b, v) => {
   UI.full({ from: b, tone: COL.green, cls: "show lostfull", body: "<div></div>", onClose, ready: function draw(w) {
     const l = Lost.l(), me = LG.mine(), h = D.LOST[l], m = D.LOST[me] || D.LOST.en, go = Lost.goal(l, goal), a = Lost.addr(), g = Lost.gps(), theirs = `lang="${tagOf(l)}" dir="${dirOf(l)}"`, my = `lang="${tagOf(me)}" dir="${dirOf(me)}"`, X = D.WAY[l] || D.WAY.en;
     const keyOf = (k, i) => k > 0 ? `<button data-r="${i}" class="k2"><span>${icon("person-simple-walk")}<b>${k}</b></span> <small>${esc(mins(k, l).replace(k, "").trim())}</small></button>` : `<button data-r="${i}" class="${i < 4 ? "k1" : ""}" ${i < ONCE ? "" : 'aria-pressed="false"'}>${icon(k)}<small>${esc(Way.text({ i }, l))}</small></button>`;
-    w.innerHTML = `<div class="full-bar"><button class="round" data-close aria-label="${esc(O(9))}">${icon("x")}</button>${lpick(l)}${sayBtn(Lost.say(goal), l, "round", Lost.ids(l, goal))}</div>
+    w.innerHTML = `<div class="full-bar"><button class="round" data-close aria-label="${esc(O(9))}">${icon("x")}</button>${lpick(l)}${sayBtn(Lost.say(goal) + ". " + X[0], l, "round", Lost.ids(l, goal) && [...Lost.ids(l, goal), "v0"])}</div>
     <div class="full-scroll" data-scroll><div class="shout stagger"><p ${theirs} data-id="p">${esc(h[0])}</p><h1 ${theirs} data-id="h">${icon(LI[goal])}<span>${go[0] ? `<small>${esc(go[0])}</small> ` : ""}${esc(go[1])}</span></h1>${a || g ? `<div class="ladr" dir="auto" data-id="a">${icon("map-pin-f")}<span>${esc(a)}${g ? `<small>GPS ${esc(g)}</small>` : ""}</span></div>` : ""}${l !== me ? `<p class="inmy" ${my} data-id="m">${esc(T("lostMine"))} ${esc(m[0])} ${esc(Lost.goal(me, goal).join(" ").trim())}</p>` : ""}<div class="wzone" ${my}></div></div></div>
     <div class="tkeys"><div class="tkeys-h"><div ${theirs}><h2>${esc(X[0])}</h2><p class="mut" ${my}>${esc(T("replyT"))}</p></div><button class="round" data-undo aria-label="${esc(T("cancel"))}">${icon("backspace")}</button></div><div class="rgrid" lang="${tagOf(l)}" dir="ltr">${WK.map(keyOf).join("")}</div><p class="vh" aria-live="polite" ${my}></p></div>`;
     const zone = $(".wzone", w), sc = $(".full-scroll", w), undo = $("[data-undo]", w), all = (s) => $$(s, w), byId = (id) => $(`[data-id="${id}"]`, w);
     const fill = () => {
-      zone.innerHTML = r.length ? `<div class="way-h" data-id="t"><h2>${esc(O(51))}</h2>${sayBtn(Way.say(nums(), me), me)}<button class="round" data-clr aria-label="${esc(T("replyClear"))}">${icon("trash")}</button></div>${Way.html(nums(), goal, me, r.map((x) => x.id))}` : "";
+      zone.innerHTML = r.length ? `<div class="way-h" data-id="t"><h2>${esc(O(51))}</h2>${sayBtn(Way.say(nums(), me), me, "", Way.ids(nums()))}<button class="round" data-clr aria-label="${esc(T("replyClear"))}">${icon("trash")}</button></div>${Way.html(nums(), goal, me, r.map((x) => x.id))}` : "";
       undo.disabled = !r.length; [10, 11].forEach((i) => { const on = r.some((x) => x.i === i), k = $(`[data-r="${i}"]`, w); k.classList.toggle("on", on); k.setAttribute("aria-pressed", on); });
     };
     /* la touche s'envole vers sa place dans le chemin */

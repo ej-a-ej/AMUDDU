@@ -143,7 +143,7 @@ Object.assign(A, {
   tab: (b, v) => { haptic(); UI.tab(v); },
   go: (b, v) => Nav.push(v),
   kb: (b) => { const t = $("input,textarea", b.closest(".field,.ask-f")); if (Kb.target === t) Kb.close(); else if (t) Kb.open(t); },
-  say: (b) => { if (Voice.on && b.classList.contains("on")) { Voice.stop(); b.classList.remove("on"); return; } haptic(); $$("[data-a=say].on").forEach((x) => x.classList.remove("on")); const [t, l] = A.sayText(b), done = () => b.classList.remove("on"), ids = b.dataset.ids; b.classList.add("on"); if (!(ids ? Voice.play(ids.split("+"), l, { text: t, done, again: true }) : Voice.say(t, l, done))) done(); }
+  say: (b) => { if (Voice.on && b.classList.contains("on")) { if (b.classList.contains("wait")) return; Voice.stop(); b.classList.remove("on"); return; } haptic(); $$("[data-a=say].on").forEach((x) => x.classList.remove("on")); const [t, l] = A.sayText(b), done = () => b.classList.remove("on"), ids = b.dataset.ids; b.classList.add("on"); if (!(ids ? Voice.play(ids.split("+"), l, { text: t, done, again: true, wait: (on) => b.classList.toggle("wait", on) }) : Voice.say(t, l, done))) done(); }
 });
 A.sayText = (b) => [b.dataset.text || "", b.dataset.lang || LANG];
 /* ids : les prises enregistrées de ce texte, s'il y en a */

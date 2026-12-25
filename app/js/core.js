@@ -332,6 +332,7 @@ const Backup = {
   /* un fichier peut venir de quelqu'un d'autre : les textes ne bougent pas, mais les champs techniques (numéro interne, couleur, position) ne gardent que leurs signes normaux */
   signes: { id: /[^\w.:-]/g, color: /[^#\w(),.% ]/g, lat: /[^\d.,+-]/g, lon: /[^\d.,+-]/g },
   propre(v, k) { if (v && typeof v === "object") { Object.keys(v).forEach((c) => { v[c] = Backup.propre(v[c], Array.isArray(v) ? k : c); }); return v; } return typeof v === "string" && Backup.signes[k] instanceof RegExp ? v.replace(Backup.signes[k], "") : v; },
+  dossiers: (j) => JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders,
   async read(file) {
     try {
       const j = JSON.parse(await readText(file)), d = j && j.data; if (!j || j.kairos_sauvegarde !== 1 || !d || typeof d !== "object" || !Object.keys(d).some((k) => Backup.mien.test(k))) return null;
@@ -339,12 +340,12 @@ const Backup = {
       /* une carte de partenaire est revérifiée ici : son « vérifiée » ne se copie pas d'un fichier */
       if (d["k2-cartes"]) d["k2-cartes"] = JSON.stringify(JSON.parse(d["k2-cartes"]).map((c) => ({ ...c, statut: "non_verifiee", via: null })));
       if (d["mt-pdf-logo"] && !/^data:image\/[\w.+-]+;base64,[\w+/=]+$/.test(d["mt-pdf-logo"])) delete d["mt-pdf-logo"];
-      j.dossiers = JSON.parse(d["mt-card-v2"] || '{"folders":[]}').folders; return Array.isArray(j.dossiers) ? j : null;
+      return Array.isArray(Backup.dossiers(j)) ? j : null;
     } catch (e) { return null; }
   },
   /* les photos d'abord ; puis tout le reste d'un coup, juste avant de relancer : l'app encore ouverte n'a pas le temps de réécrire ses anciennes données par-dessus */
   async restore(j) {
-    const veut = j.dossiers.flatMap((f) => (f && Array.isArray(f.photos) ? f.photos : []).map((p) => p && p.id)), ph = Object.entries(j.photos && typeof j.photos === "object" ? j.photos : {}).filter(([id]) => veut.includes(id)); let rate = 0;
+    const veut = Backup.dossiers(j).flatMap((f) => (f && Array.isArray(f.photos) ? f.photos : []).map((p) => p && p.id)), ph = Object.entries(j.photos && typeof j.photos === "object" ? j.photos : {}).filter(([id]) => veut.includes(id)); let rate = 0;
     for (const [id, d] of ph) { try { const [h, b] = String(d).split(","), s = atob(b); await Photos.put(id, new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0))], { type: (/^data:(image\/(?:jpeg|png|webp|gif|avif|hei[cf]|bmp));/.exec(h) || [])[1] || "image/jpeg" })); } catch (e) { rate++; } }
     /* mémoire pleine : on le dit, et on peut encore renoncer avant que rien ne soit remplacé */
     if (rate && !(await UI.ask({ title: `${ph.length - rate}/${ph.length} · ${U("photos")}`, text: T("restoreTxt"), ok: T("restoreOk"), danger: true }))) return;

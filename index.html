@@ -4131,13 +4131,23 @@ async function eraseAll(){
   await Promise.race([phGarder([]).catch(()=>{}), new Promise((r)=>setTimeout(r, 4000))]);
   miennes().forEach((k)=>localStorage.removeItem(k)); location.reload();
 }
+/* Un fichier reçu de quelqu'un d'autre : les textes ne bougent pas, mais les champs techniques (numéro interne, couleur, position, logo) ne gardent que leurs signes normaux. Sinon, du code caché dans le fichier s'exécutait dans la page. */
+const SIGNES = { id: /[^\w.:-]/g, color: /[^#\w(),.% ]/g, lat: /[^\d.,+-]/g, lon: /[^\d.,+-]/g };
+function propre(v, k){
+  if (v && typeof v === "object"){ Object.keys(v).forEach((c)=>{ v[c] = propre(v[c], Array.isArray(v) ? k : c); }); return v; }
+  return typeof v === "string" && SIGNES[k] instanceof RegExp ? v.replace(SIGNES[k], "") : v;
+}
+/* ce qui appartient au téléphone et ne vient jamais d'un fichier : la date de la dernière sauvegarde, et les clés à qui l'on fait confiance */
+const DU_TEL = /^k2-(last-(backup|photos)|racines|retraits|susp|levees)$/;
 function restoreFile(file){
   const r = new FileReader(), non = ()=>alert(T("restoreBad"));
   r.onerror = non;
   r.onload = async () => {
     let j = null, dossiers = null;
     try { j = JSON.parse(r.result); if (j.kairos_sauvegarde !== 1 || !j.data || typeof j.data !== "object" || !Object.keys(j.data).some(MINE)) j = null;
-      else dossiers = JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders; } catch(e){ j = null; }
+      else { ["mt-card-v2", "mt-sante-v1", "mt-encart-v1"].forEach((k)=>{ if (j.data[k]) j.data[k] = JSON.stringify(propre(JSON.parse(j.data[k]))); });
+        if (!/^data:image\/[\w.+-]+;base64,[\w+/=]+$/.test(j.data["mt-pdf-logo"])) delete j.data["mt-pdf-logo"];
+        dossiers = JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders; } } catch(e){ j = null; }
     if (!j || !Array.isArray(dossiers)) return non();
     const ok = await kModal({ title: T("restoreQ"), text: T("restoreTxt") + " (" + (j.date || "?") + ")", ok: T("restoreOk"), backup: true });
     if (!ok) return;
@@ -4152,8 +4162,7 @@ function restoreFile(file){
     if (mis < ph.length && !(await kModal({ title: "⚠️ 📷 " + mis + "/" + ph.length, text: T("restoreTxt"), ok: T("restoreOk") }))){ phGarder(phIds(CARD.folders)).catch(()=>{}); return; }
     /* 2. le reste d'un coup ; si l'écriture échoue, tout redevient comme avant */
     const avant = {}; miennes().forEach((k)=>{ avant[k] = localStorage.getItem(k); });
-    const ecrire = (o)=>{ miennes().forEach((k)=>localStorage.removeItem(k)); Object.entries(o).forEach(([k, v])=>{ if (MINE(k) && !/^k2-last-/.test(k)) localStorage.setItem(k, String(v)); });
-      ["k2-last-backup", "k2-last-photos"].forEach((k)=>{ if (avant[k]) localStorage.setItem(k, avant[k]); }); };
+    const ecrire = (o)=>{ miennes().forEach((k)=>{ if (!DU_TEL.test(k)) localStorage.removeItem(k); }); Object.entries(o).forEach(([k, v])=>{ if (MINE(k) && !DU_TEL.test(k)) localStorage.setItem(k, String(v)); }); };
     try { ecrire(j.data); } catch(e){ try { ecrire(avant); } catch(_){} phGarder(phIds(CARD.folders)).catch(()=>{}); return non(); }
     /* 3. les photos que cette sauvegarde ne connaît pas s'en vont ; puis on écrit encore une fois, juste avant de relancer, au cas où l'appli ouverte aurait réécrit ses anciens dossiers */
     await Promise.race([phGarder(veut).catch(()=>{}), new Promise((x)=>setTimeout(x, 4000))]);

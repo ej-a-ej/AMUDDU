@@ -1,4 +1,4 @@
-AMUDDU, l'app, version 2.2. © E.J.A.
+AMUDDU, l'app, version 3.0. © E.J.A.
 
 ADRESSE
 https://ej-a-ej.github.io/AMUDDU/app/
@@ -8,6 +8,7 @@ INSTALLER SUR L'IPHONE
 1. Ouvrez cette adresse dans Safari, avec Internet, une seule fois.
 2. Touchez Partager, puis « Sur l'écran d'accueil ».
 3. Ouvrez AMUDDU depuis son icône. Elle marche ensuite en mode avion.
+Seuls l'envoi d'un SOS, la recherche de soins et le téléchargement de la traduction libre demandent du réseau.
 
 REPRENDRE LES DONNÉES DU SITE
 L'iPhone sépare les données de Safari et celles de l'app installée.
@@ -16,14 +17,34 @@ Sur le site : « Faire une sauvegarde ». Dans l'app : Mon espace > Réglages > 
 OUVRIR DIRECTEMENT UN ÉCRAN (affiche, QR code, étiquette NFC)
 Ajoutez à l'adresse : ?go=talk (face à face)  ?go=sos  ?go=lost  ?go=hurt  ?go=free  ?go=care  ?go=id
 
+OUVRIR DANS UNE LANGUE
+Ajoutez à l'adresse : ?l=ar (arabe), ?l=ht (créole haïtien), ?l=x-bam (bambara)… C'est ce que fait la vitrine.
+Dans l'app, Mon espace > « Faire passer AMUDDU » montre un code à scanner pour chaque langue.
+Ces codes sont dans js/passer.js : si l'adresse de l'app change, il faut les refaire.
+
+LES 60 LANGUES (61 choix : le tachelhit s'écrit en lettres latines ou en tifinagh)
+js/lang/<code>.js : les 14 langues dont toute l'interface est traduite. Un fichier par langue, chargé seulement quand on en a besoin.
+js/mots/<code>.js : les phrases, les mots et la fiche d'urgence de chaque langue. Les textes sont séparés par des barres verticales,
+toujours dans le même ordre que dans js/mots/fr.js. Pour corriger une phrase, changez-la sans déplacer les barres.
+js/plan.js : l'ordre des phrases et leurs rayons.
+Dans js/base.js (liste ALL), un nom entre crochets marque une langue « à relire » : retirez les crochets quand elle est relue.
+
+RECEVOIR LES CORRECTIONS
+services.json : écrivez votre adresse dans "contact": "nom@exemple.org". L'app propose alors aux gens de vous envoyer
+par e-mail les phrases qu'ils ont corrigées. Laissez vide pour ne pas afficher ce bouton.
+
+LES VOIX
+voix/<code>-<empreinte>.bin : les voix enregistrées, un fichier par langue. js/voix-liste.js en donne la liste.
+Ce sont des voix de synthèse (voir licences.txt). Si une phrase change, sa voix ne lui correspond plus : il faut la réenregistrer.
+Quand l'app est installée, elle garde toutes les voix ; sinon elle garde celles des deux langues utilisées.
+
+LA TRADUCTION LIBRE
+js/trad.js, js/moteur.js, js/moteur-*.wasm : le moteur, dans le téléphone. Les modèles (20 à 45 Mo par sens) viennent de
+cdn.jsdelivr.net quand la personne le demande, une seule fois. Leur contenu est contrôlé avant usage.
+
 INFORMATIONS LÉGALES
 legal.html contient les mentions légales et la confidentialité, en français et en anglais. L'app lit ce même fichier.
 L'éditeur doit y ajouter ses coordonnées complètes (sections « mentions-fr » et « mentions-en »).
-
-OUVRIR DANS UNE LANGUE
-Ajoutez à l'adresse : ?l=ar (arabe), ?l=sw (swahili)… C'est ce que fait la vitrine.
-Dans l'app, Mon espace > « Faire passer AMUDDU » montre un code à scanner pour chacune des 14 langues.
-Ces codes sont dans js/passer.js : si l'adresse de l'app change, il faut les refaire.
 
 LIEN OUVERT DANS INSTAGRAM, TIKTOK, FACEBOOK…
 Ces apps ouvrent les liens dans leur propre fenêtre, qui ne peut ni installer AMUDDU ni garder les données.
@@ -36,13 +57,10 @@ si l'app devient très utilisée, il faudra un service dédié.
 Règles : https://operations.osmfoundation.org/policies/nominatim/
 
 PUBLIER UNE NOUVELLE VERSION
-Changez VERSION dans sw.js (par exemple 2.2.1), sinon les téléphones gardent l'ancienne copie.
+Changez VERSION dans sw.js (par exemple 3.0.1), sinon les téléphones gardent l'ancienne copie.
 
 CAPTURES
 captures/ : quatre images que les téléphones Android montrent au moment d'installer. L'app ne les charge pas.
 
-LANGUES
-js/lang/<code>.js : un fichier par langue, chargé seulement quand on en a besoin.
-
 LICENCES
-licences.txt : Phosphor (MIT), Lexend (SIL OFL 1.1), jsQR (Apache 2.0). Lieux de soins : © contributeurs OpenStreetMap (ODbL).
+licences.txt : icônes, police, lecture des voix, traduction, voix. Lieux de soins : © contributeurs OpenStreetMap (ODbL).

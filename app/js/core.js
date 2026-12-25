@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "3.0.4";
+const D = AMU.base, VERSION = "3.1";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
 Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {} });
@@ -14,15 +14,16 @@ for (const l in AMU.packs) AMU.take(l, AMU.packs[l]);
 
 /* ---------- les phrases : js/mots/, un fichier par langue, toujours dans le même ordre (dessins et rayons : js/plan.js) ---------- */
 const PLAN = AMU.plan, Dico = {}, words = (s) => String(s || "").split(" "), span = (s) => words(s).flatMap((x) => { const [a, b = a] = x.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
-PLAN.di = words(PLAN.di); PLAN.dq = words(PLAN.dq); PLAN.wi = words(PLAN.wi); PLAN.menu = words(PLAN.menu).map((x) => x.split(".")); PLAN.menu2 = words(PLAN.menu2).map((x) => x.split(".")); PLAN.rayons = PLAN.rayons.map(([i, r]) => [i, span(r)]); PLAN.debuts = PLAN.debuts.map(([i, r]) => [i, span(r)]);
-const up1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+PLAN.di = words(PLAN.di); PLAN.dq = words(PLAN.dq); PLAN.wi = words(PLAN.wi); PLAN.menu = words(PLAN.menu).map((x) => x.split(".")); PLAN.menu2 = words(PLAN.menu2).map((x) => x.split(".")); PLAN.menu3 = words(PLAN.menu3).map((x) => x.split(".")); PLAN.rayons = PLAN.rayons.map(([i, r]) => [i, span(r)]); PLAN.debuts = PLAN.debuts.map(([i, r]) => [i, span(r)]);
+/* le géorgien n'a pas de majuscule en début de phrase : ses grandes lettres sont une autre écriture, absente de bien des téléphones */
+const GEO = /^[\u10d0-\u10ff]/, up1 = (t) => GEO.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1);
 /* les mots sont écrits avec leur article, pour les phrases ; une étiquette s'en passe */
 const ART = { it: /^(la |l’|un )/, nl: /^(de |een |het )/, el: /^(το |ένας )/, hu: /^a /, sq: /^një /, ro: /^un /, sv: /^en /, da: /^en /, ht: /^yon | l?a$/, rcf: /^(la |in )/, gcf: /^on |-la$/, "gcf-mq": /^an |-l?a$/, mfe: /^enn /, "x-wol": / bi$/, hy: /ը$/ };
 AMU.takeDire = (c, o) => {
   const z = (k) => o[k] ? o[k].split("|") : [], e = Dico[c] = { p: z("p"), w: z("w"), s: z("s"), c: z("c"), g: z("g"), v: z("v"), l: o.l || "", pl: o.pl || "" }, b = D.LG_BUILT[c]; if (!b) return;
   /* langue ajoutée : son chemin, sa fiche d'urgence et ses menus viennent du même fichier */
   const x = z("x"), t = b.t = { ...o.t }, u = b.u = {}, n = b.n = o.n ? [...o.n] : [], d = b.o = {}, put = (m, k, v) => { if (v) m[k] = v; };
-  [["m", PLAN.menu], ["e", PLAN.menu2]].forEach(([q, l]) => z(q).forEach((v, i) => { const [m, k] = l[i]; put({ t, u, n, o: d }[m], k, v); }));
+  [["m", PLAN.menu], ["e", PLAN.menu2], ["j", PLAN.menu3]].forEach(([q, l]) => z(q).forEach((v, i) => { const [m, k] = l[i]; put({ t, u, n, o: d }[m], k, v); }));
   ["answers", "ffNum", "ffDraw"].forEach((k, i) => put(u, k, x[i])); put(u, "idT", x[6]); put(u, "idWarn", x[10]); ["readAloud", "cancel", "replyClear"].forEach((k, i) => put(t, k, x[3 + i])); ["allergie", "traitement", "groupe"].forEach((k, i) => put(t, k, x[7 + i])); put(t, "parle", x[11]);
   put(u, "hi", e.p[0]); put(u, "hiE", e.p[0]); [["pharm", 0], ["doctor", 52], ["hosp", 1]].forEach(([k, i]) => e.w[i] && put(u, k, up1(e.w[i].replace(ART[c] || "\n", ""))));
   D.TX[c] = t; UX[c] = u; D.WAY[c] = e.v.map((v, i) => v || Dico.en && Dico.en.v[i] || ""); D.LOST[c] = [e.l, "", [7, 52, 1, 0, 16, 3, 6, 15, 20].map((i) => e.w[i] || Dico.en.w[i])];
@@ -172,11 +173,13 @@ const needsDetail = (o) => /préciser|semaines\)/.test(o);
 const typeName = (t) => { const x = D.TYPES[LANG] || D.TYPES.en; return tr(x[t] || x.other); };
 const numLabel = (n) => n.label === "other" && n.label2 ? n.label2 : n.label === "guide" || n.label === "family" ? tr((D.NUMS[LANG] || D.NUMS.en)[n.label]) : n.label === "hotel" ? typeName("hotel").split(/\s*[/／]\s*/)[0] : typeName("other");
 const countryName = (c) => { if (c === "INT") return tr(D.INT[LANG] || D.INT.en); try { return new Intl.DisplayNames([LOCALE[LANG]], { type: "region" }).of(c); } catch (e) { return c; } };
-const fmtD = (d, o) => { try { return new Intl.DateTimeFormat(LOCALE[LANG], o).format(d); } catch (e) { return d.toLocaleDateString(); } };
+/* toujours le calendrier et les chiffres que l'autre personne lit aussi : en persan, le téléphone écrirait sinon « 12 dey » pour le 2 janvier */
+const GREG = (t) => t + "-u-ca-gregory-nu-latn";
+const fmtD = (d, o) => { try { return new Intl.DateTimeFormat(GREG(LOCALE[LANG]), o).format(d); } catch (e) { return d.toLocaleDateString(); } };
 const fmtN = (n, k = 1) => { try { return new Intl.NumberFormat(LOCALE[LANG], { maximumFractionDigits: k }).format(n); } catch (e) { return String(n); } };
 /* « 1 jour », « 5 jours » : la bonne forme dans chaque langue */
 const fmtDays = (n) => { if (!LG.active()) try { return new Intl.NumberFormat(LOCALE[LANG], { style: "unit", unit: "day", unitDisplay: "long" }).format(n); } catch (e) {} return n + " " + O(80); };
-const cap = (s) => s ? s.charAt(0).toLocaleUpperCase(LOCALE[LANG]) + s.slice(1) : s;
+const cap = (s) => s && !GEO.test(s) ? s.charAt(0).toLocaleUpperCase(LOCALE[LANG]) + s.slice(1) : s;
 
 /* ---------- téléphone ---------- */
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -317,24 +320,42 @@ const Services = {
 const Backup = {
   line: () => { const d = S.get("k2-last-backup", null); return d ? T("last") + " " + d : T("lastNo"); },
   async make() {
-    const data = {}; S.keys().filter((k) => k !== "k2-last-backup").forEach((k) => { data[k] = S.raw(k); });
+    const data = {}; S.keys().filter((k) => !/^k2-last-(backup|photos)$/.test(k)).forEach((k) => { data[k] = S.raw(k); });
     const photos = {}; try { const a = await Photos.all(); for (const id in a) { const d = a[id] && await blobToData(a[id]); if (d) photos[id] = d; } } catch (e) {}
     /* une photo manque : on le dit */
     const ph = Store.card.folders.flatMap((f) => f.photos), ok = ph.filter((p) => photos[p.id]).length; if (ok < ph.length) UI.toast(`${ok}/${ph.length} · ${U("photos")}`, "warning", 6000);
     /* la date n'est écrite que si le fichier est vraiment parti */
     if (await giveFile(new Blob([JSON.stringify({ kairos_sauvegarde: 1, date: ymd(), data, photos })], { type: "application/json" }), "kairos-sauvegarde-" + ymd() + ".json")) S.set("k2-last-backup", ymd());
   },
-  async read(file) { try { const j = JSON.parse(await readText(file)); return j && j.kairos_sauvegarde === 1 && typeof j.data === "object" ? j : null; } catch (e) { return null; } },
+  /* ce qui appartient au téléphone et ne vient jamais d'un fichier : la date de la dernière sauvegarde, et les clés à qui l'on fait confiance (cartes des partenaires) */
+  tel: /^k2-(last-(backup|photos)|racines|retraits|susp|levees)$/, mien: /^(mt-|medical-traveler|k2-)/,
+  /* un fichier peut venir de quelqu'un d'autre : les textes ne bougent pas, mais les champs techniques (numéro interne, couleur, position) ne gardent que leurs signes normaux */
+  signes: { id: /[^\w.:-]/g, color: /[^#\w(),.% ]/g, lat: /[^\d.,+-]/g, lon: /[^\d.,+-]/g },
+  propre(v, k) { if (v && typeof v === "object") { Object.keys(v).forEach((c) => { v[c] = Backup.propre(v[c], Array.isArray(v) ? k : c); }); return v; } return typeof v === "string" && Backup.signes[k] instanceof RegExp ? v.replace(Backup.signes[k], "") : v; },
+  dossiers: (j) => JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders,
+  async read(file) {
+    try {
+      const j = JSON.parse(await readText(file)), d = j && j.data; if (!j || j.kairos_sauvegarde !== 1 || !d || typeof d !== "object" || !Object.keys(d).some((k) => Backup.mien.test(k))) return null;
+      ["mt-card-v2", "mt-sante-v1", "mt-encart-v1", "k2-evts"].forEach((k) => { if (d[k]) d[k] = JSON.stringify(Backup.propre(JSON.parse(d[k]))); });
+      /* une carte de partenaire est revérifiée ici : son « vérifiée » ne se copie pas d'un fichier */
+      if (d["k2-cartes"]) d["k2-cartes"] = JSON.stringify(JSON.parse(d["k2-cartes"]).map((c) => ({ ...c, statut: "non_verifiee", via: null })));
+      if (d["mt-pdf-logo"] && !/^data:image\/[\w.+-]+;base64,[\w+/=]+$/.test(d["mt-pdf-logo"])) delete d["mt-pdf-logo"];
+      return Array.isArray(Backup.dossiers(j)) ? j : null;
+    } catch (e) { return null; }
+  },
   /* les photos d'abord ; puis tout le reste d'un coup, juste avant de relancer : l'app encore ouverte n'a pas le temps de réécrire ses anciennes données par-dessus */
   async restore(j) {
-    let rate = 0; if (j.photos) for (const [id, d] of Object.entries(j.photos)) { try { const [h, b] = String(d).split(","), s = atob(b); await Photos.put(id, new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0))], { type: (h.match(/data:([^;]+)/) || [])[1] || "image/jpeg" })); } catch (e) { rate++; } }
+    const veut = Backup.dossiers(j).flatMap((f) => (f && Array.isArray(f.photos) ? f.photos : []).map((p) => p && p.id)), ph = Object.entries(j.photos && typeof j.photos === "object" ? j.photos : {}).filter(([id]) => veut.includes(id)); let rate = 0;
+    for (const [id, d] of ph) { try { const [h, b] = String(d).split(","), s = atob(b); await Photos.put(id, new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0))], { type: (/^data:(image\/(?:jpeg|png|webp|gif|avif|hei[cf]|bmp));/.exec(h) || [])[1] || "image/jpeg" })); } catch (e) { rate++; } }
     /* mémoire pleine : on le dit, et on peut encore renoncer avant que rien ne soit remplacé */
-    if (rate) { const n = Object.keys(j.photos).length; if (!(await UI.ask({ title: `${n - rate}/${n} · ${U("photos")}`, text: T("restoreTxt"), ok: T("restoreOk"), danger: true }))) return; }
+    if (rate && !(await UI.ask({ title: `${ph.length - rate}/${ph.length} · ${U("photos")}`, text: T("restoreTxt"), ok: T("restoreOk"), danger: true }))) return;
+    /* si l'écriture échoue, tout redevient comme avant */
+    const avant = {}; S.keys().forEach((k) => { avant[k] = S.raw(k); });
+    const ecrire = (o) => { S.keys().filter((k) => !Backup.tel.test(k)).forEach(S.del); return Object.entries(o).filter(([k]) => Backup.mien.test(k) && !Backup.tel.test(k)).map(([k, v]) => S.put(k, String(v))).every(Boolean); };
+    if (!ecrire(j.data)) { ecrire(avant); UI.ask({ title: T("restore"), text: T("restoreBad") }); return; }
     /* les photos que cette sauvegarde ne connaît pas s'en vont : sinon elles repartiraient, invisibles, dans la suivante */
-    try { const f = (JSON.parse(j.data["mt-card-v2"] || "{}").folders || []).flatMap((x) => (x.photos || []).map((p) => p.id)); for (const id of await Photos.run("readonly", (s) => s.getAllKeys())) if (!f.includes(id)) await Photos.del(id); } catch (e) {}
-    S.keys().filter((k) => k !== "k2-last-backup").forEach(S.del);
-    Object.entries(j.data).forEach(([k, v]) => { if (/^(mt-|medical-traveler|k2-)/.test(k)) S.put(k, String(v)); });
-    location.reload();
+    await Promise.race([(async () => { for (const id of await Photos.run("readonly", (s) => s.getAllKeys())) if (!veut.includes(id)) await Photos.del(id); })().catch(() => {}), wait(4000)]);
+    ecrire(j.data); location.reload();
   },
   /* les voix et les traductions gardées montrent quelles langues on parle : elles partent aussi */
   async erase() { await Promise.race([Photos.clear().catch(() => {}), wait(4000)]); try { for (const k of ["app-amuddu-voix", "app-amuddu-trad"]) await caches.delete(k); } catch (e) {} S.keys().forEach(S.del); location.reload(); }
@@ -343,5 +364,5 @@ const Backup = {
 /* ---------- rappels dans le Calendrier de l'iPhone ---------- */
 function ics(events) {
   const pad = (d) => ymd(d).replace(/-/g, "") + "T" + hm(d).replace(":", "") + "00", t = (s) => String(s).replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
-  return new Blob([["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EJA//AMUDDU//FR", ...events.flatMap((e) => ["BEGIN:VEVENT", "UID:" + uid() + "@amuddu", "DTSTAMP:" + pad(new Date()), "DTSTART:" + pad(e.at), "DURATION:PT" + (e.min || 10) + "M", "SUMMARY:" + t(e.title), ...(e.daily ? ["RRULE:FREQ=DAILY"] : []), ...(e.alarms || [0]).flatMap((m) => ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + t(e.title), "TRIGGER:-PT" + m + "M", "END:VALARM"]), "END:VEVENT"]), "END:VCALENDAR"].join("\r\n")], { type: "text/calendar" });
+  return new Blob([["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EJA//AMUDDU//FR", ...events.flatMap((e) => ["BEGIN:VEVENT", "UID:" + uid() + "@amuddu", "DTSTAMP:" + pad(new Date()), ...(e.day ? ["DTSTART;VALUE=DATE:" + pad(e.at).slice(0, 8)] : ["DTSTART:" + pad(e.at), "DURATION:PT" + (e.min || 10) + "M"]), "SUMMARY:" + t(e.title), ...(e.place ? ["LOCATION:" + t(e.place)] : []), ...(e.daily ? ["RRULE:FREQ=DAILY"] : []), ...(e.alarms || [0]).flatMap((m) => ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + t(e.title), "TRIGGER:-PT" + m + "M", "END:VALARM"]), "END:VEVENT"]), "END:VCALENDAR"].join("\r\n")], { type: "text/calendar" });
 }

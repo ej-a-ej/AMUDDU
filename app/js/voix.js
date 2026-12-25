@@ -1,7 +1,7 @@
 /* AMUDDU : les voix. Chaque phrase est enregistrée une fois pour toutes, un paquet par langue (voix/, liste : js/voix-liste.js).
    Un paquet est gardé sur le téléphone dès qu'il a servi : la voix marche ensuite sans réseau. Sans paquet, la voix du téléphone prend le relais.
    Des phrases ajoutées plus tard arrivent dans un petit supplément (AMU.voixPlus) : le gros paquet déjà gardé n'est pas repris.
-   Les paquets pèsent lourd (50 Mo en tout) : ailleurs que sur GitHub, l'app les prend quand même chez GitHub, pour ne pas épuiser l'hébergement du site. © E.J.A. */
+   Les paquets pèsent lourd (60 Mo en tout) : ailleurs que sur GitHub, l'app les prend quand même chez GitHub, pour ne pas épuiser l'hébergement du site. © E.J.A. */
 "use strict";
 const Voix = {
   liste: AMU.voix || {}, plus: AMU.voixPlus || {}, neuf: AMU.voixNeuf || {}, meme: AMU.voixMeme || {}, ok: false, packs: new Map(), clips: new Map(), CACHE: "app-amuddu-voix", el: null, dec: null, vieux: new Set(), venir: new Map(),
@@ -53,8 +53,9 @@ const Voix = {
     p = (async () => {
       /* app mise à jour puis ouverte sans réseau : l'ancien paquet parle encore, sauf pour les phrases dont le texte a changé. Le nouveau arrive derrière */
       const k = Voix.de(l), o = await Voix.old(l).catch(() => null), m = await Voix.lire(o || await Voix.prendre(Voix.liste[k][0])); if (o) (Voix.neuf[k] || "").split(" ").forEach((x) => m.delete(x));
-      const q = Voix.plus[k], c = q && await Voix.box(), z = c && await c.match("voix/" + q[0]); if (z) for (const [i, x] of await Voix.lire(z)) m.set(i, x);
-      if (o || q && !z) { Voix.vieux.add(l); Voix.suite(l); } else Voix.vieux.delete(l); return m;
+      const q = Voix.plus[k], c = q && await Voix.box(), z = c && await c.match("voix/" + q[0]), y = z || c && await c.keys().then((a) => a.find((x) => Voix.lang(Voix.nom(x)) === Voix.lang(q[0]))).then((x) => x && c.match(x));
+      /* le supplément s'est agrandi : celui d'avant, s'il est là, parle encore en attendant */
+      if (y) for (const [i, x] of await Voix.lire(y)) m.set(i, x); if (o || q && !z) { Voix.vieux.add(l); Voix.suite(l); } else Voix.vieux.delete(l); return m;
     })().catch(() => { Voix.packs.delete(l); return null; }); Voix.packs.set(l, p); if (Voix.packs.size > 4) Voix.packs.delete(Voix.packs.keys().next().value); return p;
   },
   decoder() {
@@ -126,6 +127,24 @@ const Voice = {
     const w = o.wait && setTimeout(() => o.wait(true), 260), ici = () => { if (o.wait) { clearTimeout(w); o.wait(false); } }; Voice.fin = () => { ici(); o.done && o.done(); };
     Promise.race([Voix.clip(l, ids).catch(() => null), wait(Voice.best(l) ? 8000 : 25000).then(() => null)]).then((u) => { if (n !== Voice.n) return; ici(); if (!u) { Voice.fin = null; return Voice.say(o.text, l, o.done, o.quiet, slow, u === null); } const e = Voix.player(); e.src = u; e.defaultPlaybackRate = e.playbackRate = (slow ? .7 : 1) * Voice.rate(); e.onended = e.onerror = end; e.onpause = () => e.ended || end(); const p = e.play(); p && p.catch(end); });
     return true;
+  },
+  /* plusieurs lignes à la suite (« Où j'ai mal »), chacune avec ses prises enregistrées. Ce que la personne a tapé, un médicament ou une date, n'a pas de prise : la voix du téléphone le lit, s'il en a une.
+     x.ids : les prises ; x.txt : la même chose écrite, au cas où une prise manquerait ; x.say : ce qui a été tapé ; o.line(x) : la ligne qu'on entend, pour la suivre des yeux */
+  lines(a, l, o = {}) {
+    a = a.filter((x) => x.ids && x.ids.length || x.say); if (!a.length) return false; if (!Voix.has(l)) return Voice.say(o.text, l, o.done); Voice.stop(); Voix.prime(); Voice.on = true; const n = Voice.n, live = () => n === Voice.n, tel = Voice.best(l);
+    let w = setTimeout(() => o.wait && o.wait(true), 260); const ici = () => { if (w) { clearTimeout(w); w = 0; o.wait && o.wait(false); } }; Voice.fin = () => { ici(); o.done && o.done(); };
+    const son = (u) => new Promise((ok) => { const e = Voix.player(); e.src = u; e.defaultPlaybackRate = e.playbackRate = Voice.rate(); e.onended = e.onerror = ok; e.onpause = () => e.ended || live() && Voice.stop(); const p = e.play(); p && p.catch(() => { live() && Voice.stop(); ok(); }); });
+    const dit = (t) => new Promise((ok) => { const u = Voice.u = new SpeechSynthesisUtterance(t); u.lang = tel.lang; u.voice = tel; u.rate = .94 * Voice.rate(); u.onend = u.onerror = ok; speechSynthesis.speak(u); });
+    const prep = (x) => x && x.ids && x.ids.length ? (x.u = x.u || Voix.clip(l, x.ids).catch(() => null)) : null;
+    (async () => {
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i], u = await Promise.race([prep(x), wait(tel ? 8000 : 25000).then(() => null)]); if (!live()) return; ici();
+        /* le paquet n'a pas pu venir : le téléphone lit toute la page, ou le bouton dit pourquoi il se tait */
+        if (!i && u === null && x.ids) { Voice.fin = null; Voice.say(o.text, l, o.done, false, false, true); return; }
+        const dits = [u ? "" : x.ids && x.ids.length ? x.txt : "", x.say].filter(Boolean).join(" : "); prep(a[i + 1]); if (u || dits && tel) o.line && o.line(x);
+        if (u) { await son(u); if (!live()) return; } if (dits && tel) { await dit(dits); if (!live()) return; } await wait(240); if (!live()) return;
+      } Voice.stop();
+    })(); return true;
   },
   /* couper la voix rend toujours la main au bouton qui l'avait lancée */
   stop() { const f = Voice.fin; Voice.fin = null; Voice.on = false; Voice.n++; try { speechSynthesis.cancel(); } catch (e) {} if (Voix.el) { Voix.el.onended = Voix.el.onpause = null; Voix.el.pause(); } f && f(); }

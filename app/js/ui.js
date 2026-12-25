@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : composants, dessin des écrans, événements. */
 "use strict";
 const Screens = {}, P = {}, A = {}, I = {};
-const TABS = ["home", "parler", "sante", "espace"];
+const TABS = ["home", "parler", "evts", "sante", "espace"];
 let TAB = "home";
 
 /* ---------- briques ---------- */
@@ -69,14 +69,21 @@ UI.tab = (t, silent) => {
 };
 /* barre d'onglets : la pastille s'étire vers l'onglet touché */
 UI.bar = (first) => {
-  const b = $("#tabbar"), ic = { home: "house", parler: "chats-circle", sante: "heartbeat", espace: "user-circle" }, name = { home: T("home"), parler: U("tabTalk"), sante: N(2), espace: N(0) }, col = { home: COL.green, parler: COL.ochre, sante: COL.plum, espace: COL.green };
+  const b = $("#tabbar"), ic = { home: "house", parler: "chats-circle", evts: "calendar-star", sante: "heartbeat", espace: "user-circle" }, name = { home: T("home"), parler: U("tabTalk"), evts: N(1), sante: N(2), espace: N(0) }, col = { home: COL.green, parler: COL.ochre, evts: COL.blue, sante: COL.plum, espace: COL.green };
   /* nom court, là où le nom entier serait coupé */
   if (LG.code() === "ru") name.espace = "Моё";
-  if (!b._l || b._l !== LG.code() + LG.cache.edit || first) { b._l = LG.code() + LG.cache.edit; b.innerHTML = `<i class="blob"></i>` + TABS.map((t) => `<button data-a="tab" data-v="${t}"><span class="ti">${icon(ic[t], "o")}${icon(ic[t] + "-f", "f")}</span><span class="tl">${esc(name[t])}</span></button>`).join(""); UI.b1 = null; idle(() => $$(".tl", b).forEach((e) => { const g = document.createRange(); g.selectNodeContents(e); const r = (e.clientWidth - 8) / g.getBoundingClientRect().width; if (r < 1.01) e.style.fontSize = `calc(min(.68rem,13.5px)*${Math.max(.74, r - .015).toFixed(3)})`; })); }
+  if (!b._l || b._l !== LG.code() + LG.cache.edit || first) { b._l = LG.code() + LG.cache.edit; b.innerHTML = `<i class="blob"></i>` + TABS.map((t) => `<button data-a="tab" data-v="${t}"><span class="ti">${icon(ic[t], "o")}${icon(ic[t] + "-f", "f")}</span><span class="tl">${esc(name[t])}</span></button>`).join(""); UI.b1 = null; idle(UI.fit); }
   const bs = $$("button", b), k = TABS.indexOf(TAB), t = bs[k]; bs.forEach((x, i) => { x.classList.toggle("on", i === k); x.setAttribute("aria-current", i === k ? "page" : "false"); });
   b.style.setProperty("--tone", col[TAB]); const blob = $(".blob", b), go = () => { const l = UI.b1.x, r = UI.b2.x; blob.style.transform = `translate3d(${l}px,0,0)`; blob.style.width = (r - l) + "px"; };
-  const L = t.offsetLeft, R = L + t.offsetWidth; if (!UI.b1) { UI.b1 = new Spring(L, go); UI.b2 = new Spring(R, () => {}); go(); return; }
+  /* le bord droit arrive parfois après le gauche : chacun redessine la pastille */
+  const L = t.offsetLeft, R = L + t.offsetWidth; if (!UI.b1) { UI.b1 = new Spring(L, go); UI.b2 = new Spring(R, go); go(); return; }
   const fwd = L > UI.b1.x; UI.b1.to(L, { d: .82, r: fwd ? .46 : .26 }); UI.b2.to(R, { d: .82, r: fwd ? .26 : .46 });
+};
+/* cinq noms sur une ligne : cinq cases égales si tout tient ; sinon chaque case prend la largeur de son nom, et s'il le faut toutes les lettres rapetissent d'autant */
+UI.fit = () => {
+  const b = $("#tabbar"), t = $$(".tl", b), W = b.clientWidth - 10; if (!t.length || W < 50) return; b.classList.remove("prop"); b.style.removeProperty("--tl");
+  const w = t.map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width; }), k = (W - 34) / w.reduce((a, x) => a + x, 0); if (Math.max(...w) + 7 <= W / 5) { UI.w = innerWidth; return; }
+  b.classList.add("prop"); if (k < 1) b.style.setProperty("--tl", Math.max(.74, k).toFixed(3)); UI.w = innerWidth; UI.b1 = null; UI.bar();
 };
 UI.sync = () => { const deep = Nav.stack.some((l) => !l.gone), ong = !!S.get("k2-ong", false); document.body.classList.toggle("deep", deep); document.body.classList.toggle("ong", ong); const top = Nav.top(), tone = (top && !top.gone && (top.sc.bar || top.sc.tone)) || Screens.tones[TAB]; document.documentElement.style.setProperty("--top", tone); const m = $("#tc"); m && m.setAttribute("content", tone); };
 UI.all = () => { document.documentElement.lang = pageLang(); document.documentElement.dir = LG.dir(); document.title = "AMUDDU, " + U("tagline").replace(/^./, (c) => c.toLocaleLowerCase(LOCALE[LANG])); if (UI.hold) UI.stale = true; else { TABS.forEach((t) => { const v = UI.view(t); if (t === TAB) UI.mount(v, Screens[t]({}), false, true); else v.innerHTML = ""; }); Nav.stack.forEach((l) => UI.draw(l, true)); $$(".write").forEach((w) => { redraw("pair"); w._again && w._again(); }); } UI.bar(true); $("#sos span").textContent = "SOS"; UI.sync(); };

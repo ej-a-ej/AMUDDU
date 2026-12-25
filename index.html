@@ -1662,6 +1662,7 @@ function applyLang(){
   if (typeof renderPhraseSections === "function") renderPhraseSections();
   if (typeof renderBook === "function") renderBook();
   if (typeof renderEmergency === "function") renderEmergency();
+  if (typeof renderSosNums === "function") renderSosNums();
   ["phrasePatientLang","phraseDoctorLang"].forEach(id=>{
     const sel = document.getElementById(id);
     if (!sel) return;
@@ -1959,10 +1960,10 @@ document.getElementById("btnPdfPhrase")?.addEventListener("click", ()=>{
 
 document.getElementById("phraseSpeakPatient")?.addEventListener("click", ()=>{
   const patient = document.getElementById("phrasePatientLang")?.value || LANG;
-  if (window._lastPhrase) speak(window._lastPhrase.srcLines.join(". "), patient);
+  if (window._lastPhrase) speak(window._lastPhrase.srcLines.map(window.k2lg || String).join(". "), patient);
 });
 document.getElementById("phraseSpeakDoctor")?.addEventListener("click", ()=>{
-  if (window._lastPhrase) speak(window._lastPhrase.dstLines.join(". "), window._lastPhrase.dst);
+  if (window._lastPhrase) speak(window._lastPhrase.dstLines.map(window.k2lg || String).join(". "), window._lastPhrase.dst);
 });
 document.getElementById("btnSwap")?.addEventListener("click", ()=>{
   const p = document.getElementById("phrasePatientLang"), d = document.getElementById("phraseDoctorLang");
@@ -2177,6 +2178,8 @@ function renderSosNums(){
   box.innerHTML = list.length
     ? list.map((n,i)=>`<div class="folder-num"><span style="flex:1">${names[n] ? "<b>"+esc(names[n])+"</b> · " : ""}${esc(n)}</span><button type="button" class="del" data-sosdel="${i}">✕</button></div>`).join("")
     : `<p class="notice">${esc(t("help.sosEmpty"))}</p>`;
+  const [appel, lieu] = sosTexte();
+  box.insertAdjacentHTML("beforeend", `<p class="notice" style="margin:8px 0">✉️ <span>${esc(appel)}</span> <span>${esc(lieu)}</span> …</p>`);
 }
 document.getElementById("sosAdd")?.addEventListener("click", ()=>{
   const inp = document.getElementById("sosNum");
@@ -2216,6 +2219,8 @@ document.getElementById("btnSos")?.addEventListener("click", ()=>{
   b.style.background = "var(--red)";
   sendSos();
 });
+/* le message en deux morceaux : l'appel, puis « Ma position : » (seulement si le téléphone la trouve) */
+function sosTexte(){ const a = t("help.sosMsg0"), b = t("help.sosMsg"); return b.startsWith(a) ? [a, b.slice(a.length).trim()] : [b, ""]; }
 async function sendSos(){
   const status = document.getElementById("sosStatus");
   const nums = sosNums();
@@ -2226,7 +2231,8 @@ async function sendSos(){
     if (!navigator.geolocation) return res(null);
     navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude, lon:p.coords.longitude, ts:Date.now()}), ()=>res(null), {enableHighAccuracy:true, timeout:12000, maximumAge:30000});
   });
-  const txt = pos ? t("help.sosMsg") + " https://maps.google.com/?q=" + pos.lat.toFixed(5) + "," + pos.lon.toFixed(5) + " (" + pos.lat.toFixed(5) + " " + pos.lon.toFixed(5) + ")" : t("help.sosMsg0");
+  const [appel, lieu] = sosTexte().map(window.k2lg || String);
+  const txt = pos ? (appel + " " + lieu).trim() + " https://maps.google.com/?q=" + pos.lat.toFixed(5) + "," + pos.lon.toFixed(5) + " (" + pos.lat.toFixed(5) + " " + pos.lon.toFixed(5) + ")" : appel;
   let opened = 0;
   for (const n of nums){
     const a = document.createElement("a");
@@ -3531,6 +3537,7 @@ header{position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 12px}
 .k2-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
 .k2-steps div{border-radius:14px;padding:12px;background:var(--soft)}
 .k2-steps b{display:block;font-size:12px;letter-spacing:1px;color:var(--green);margin-bottom:4px}
+body.k2-lg-edit{padding-bottom:110px}
 .k2-modal-wrap{position:fixed;inset:0;background:#0008;z-index:200;display:flex;align-items:flex-end;justify-content:center;padding:16px}
 .k2-modal{background:var(--card);color:var(--ink);border:2px solid #a93232;border-radius:16px;padding:18px 20px;max-width:560px;width:100%;display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
 .k2-modal.neutral{border-color:var(--line)}
@@ -4706,13 +4713,13 @@ document.addEventListener("click", (e)=>{
   const t = e.target.closest && e.target.closest("[data-hush],[data-say-book],[data-say-card],[data-say-lost],[data-say-disc],[data-say-mal]"); if (!t) return;
   const msg = t.parentElement && t.parentElement.querySelector("[data-saymsg]");
   if (t.hasAttribute("data-hush")) return hush();
-  if (t.hasAttribute("data-say-book")){ try { const b = currentBook(); say(b.pages[bookPage], b.lang, msg); } catch(err){} return; }
+  if (t.hasAttribute("data-say-book")){ try { const b = currentBook(); say(lgx(b.pages[bookPage]), b.lang, msg); } catch(err){} return; }
   if (t.hasAttribute("data-say-card")){ const c = CARTES.filter((x)=>x.statut !== "expiree")[+t.dataset.sayCard]; if (!c) return; const k = c.fichier.carte;
-    const txt = [k.emetteur].concat(ONG() ? [] : (k.encarts||[]).map((x)=>x.titre)).concat(k.consignes||[]).join(". "); say(txt, k.langue || langueDe(txt, L()), msg); return; }
+    const txt = [k.emetteur].concat(ONG() ? [] : (k.encarts||[]).map((x)=>x.titre)).concat(k.consignes||[]).map(lgx).join(". "); say(txt, k.langue || langueDe(txt, L()), msg); return; }
   if (t.hasAttribute("data-say-lost")){ const st = lostState(), H = LOST[st.here] || LOST.en, a = lostAddrObj();
-    say(H[0] + " " + H[1] + " " + H[2][st.what] + (a && a.label ? ". " + a.label : ""), st.here, msg); return; }
-  if (t.hasAttribute("data-say-mal")){ const o = OTHER(); say(malLignes(o).map(([q, r])=>q + " " + r).join(". "), o, msg); return; }
-  if (t.hasAttribute("data-say-disc")){ say([1,2,3,4].map((i)=>T("d"+i)).join(" "), L(), msg); return; }
+    say([H[0], H[1], H[2][st.what]].map(lgx).join(" ") + (a && a.label ? ". " + a.label : ""), st.here, msg); return; }
+  if (t.hasAttribute("data-say-mal")){ const o = OTHER(); say(malLignes(o).map(([q, r])=>lgx(q) + " " + lgx(r)).join(". "), o, msg); return; }
+  if (t.hasAttribute("data-say-disc")){ say([1,2,3,4].map((i)=>lgx(T("d"+i))).join(" "), L(), msg); return; }
 });
 const bookNav = $("#bookNext")?.parentElement;
 if (bookNav){ const d = document.createElement("div"); d.style.marginTop = "8px"; d.id = "k2BookSay"; bookNav.after(d); }
@@ -4721,7 +4728,7 @@ if (bookNav){ const d = document.createElement("div"); d.style.marginTop = "8px"
 function okTo(){ const all = S.get("mt-sos-nums", []); const sel = S.get("k2-ok-to", null); return sel ? sel.filter((n)=>all.includes(n)) : all; }
 function okHtml(){
   const nums = S.get("mt-sos-nums", []), sel = okTo(), last = S.get("k2-ok-last", "");
-  return `<div class="k2-box" id="k2OkBox"><h3 style="color:#4caf50">${E(T("okBtn"))}</h3><p class="notice">${E(T("okTxt"))}</p>
+  return `<div class="k2-box" id="k2OkBox"><h3 style="color:#4caf50">${E(T("okBtn"))}</h3><p class="notice">${E(T("okTxt"))}</p><p class="notice">✉️ <span>${E(T("okMsg"))}</span></p>
     ${nums.length ? `<div style="font-size:14px;font-weight:700;margin:4px 0">${E(T("okTo"))}</div>` + nums.map((n)=>`<label class="k2-switch" style="font-weight:400"><input type="checkbox" data-okto="${E(n)}" ${sel.includes(n)?"checked":""}> <b>${E(SOSN()[n]||"")}</b> ${E(n)}</label>`).join("") : `<p class="notice">${E(T("okNone"))}</p>`}
     <button type="button" data-oksend style="width:100%;margin-top:8px;border:0;border-radius:14px;padding:16px;font-size:20px;font-weight:800;background:#2e7d32;color:#fff">${E(T("okBtn"))}</button>
     <p class="notice">${E(last ? T("okLast") + last : T("okNever"))}</p>
@@ -4730,7 +4737,7 @@ function okHtml(){
 }
 async function okSend(){
   const nums = okTo(); if (!nums.length){ alert(T("okNone")); return; }
-  const txt = T("okMsg");
+  const txt = lgx(T("okMsg"));
   for (const n of nums){ const a = document.createElement("a"); a.href = "sms:" + String(n).replace(/[^+0-9]/g, "") + "?body=" + encodeURIComponent(txt); document.body.appendChild(a); a.click(); a.remove(); await new Promise((r)=>setTimeout(r, 900)); }
   const d = new Date(); S.set("k2-ok-last", d.toLocaleDateString() + " " + String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"));
   renderEspace();
@@ -4874,7 +4881,7 @@ function sZone(g){
 }
 /* « Où j'ai mal » en grand : dans la langue de la personne en face, puis dans la mienne */
 function malLignes(l){ const q = (k) => (I18N[l] && I18N[l]["q.douleur." + k]) || I18N.en["q.douleur." + k], o = [];
-  if (MAL.z.length) o.push([q("zone"), MAL.z.map((z)=>repTr(z, l)).join(", ")]); if (MAL.p !== null) o.push([q("intensite"), MAL.p + "/10"]); if (MAL.d) o.push([q("duree"), repTr(MAL.d, l)]); return o; }
+  if (MAL.z.length) o.push([q("zone"), MAL.z.map((z)=>lgx(repTr(z, l))).join(", ")]); if (MAL.p !== null) o.push([q("intensite"), MAL.p + "/10"]); if (MAL.d) o.push([q("duree"), repTr(MAL.d, l)]); return o; }
 function showMal(){
   const b = $("#docBody"), o = OTHER(); if (!grand || !b) return; if (isLibre()) return showBig(true);
   const sens = (l) => ["ar","ur","fa"].includes(l) ? "rtl" : "ltr"; AFFICHE = showMal;
@@ -4954,6 +4961,9 @@ const LG = {
 const LG_SKIP = new Set(["SCRIPT","STYLE","TEXTAREA","INPUT","NOSCRIPT"]);
 const LG_ORIG = new WeakMap();
 let LG_MAP = LG.map(), LG_EDIT = false;
+/* le mot corrigé, s'il y en a un ; « chaîne » : un mot corrigé deux fois donne le dernier */
+const lgx = (x) => { let k = String(x ?? ""); const vus = new Set(); for (;;){ const c = k.trim(), v = LG_MAP[c]; if (v === undefined || vus.has(v) || v === c) return k; vus.add(c); k = v; } };
+window.k2lg = lgx;
 function lgText(node){
   if (!node || node.nodeType !== 3) return;
   const par = node.parentNode; if (!par || LG_SKIP.has(par.nodeName) || (par.closest && par.closest("[contenteditable],[data-lg-keep]"))) return;
@@ -5016,7 +5026,7 @@ window.addEventListener("change", (e)=>{
 
 /* mode « corriger les textes » : on touche un texte, on le réécrit */
 const lgBar = document.createElement("div"); lgBar.id = "k2LgBar"; lgBar.dataset.lgKeep = "1"; lgBar.hidden = true;
-lgBar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#e0a030;color:#141712;padding:10px 14px;display:none;gap:10px;align-items:center;justify-content:center;font-weight:600;flex-wrap:wrap";
+lgBar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:150;background:#e0a030;color:#141712;padding:10px 14px;display:none;gap:10px;align-items:center;justify-content:center;font-weight:600;flex-wrap:wrap";
 document.body.appendChild(lgBar);
 function lgEditMode(on){
   LG_EDIT = on; lgBar.hidden = !on; lgBar.style.display = on ? "flex" : "none"; document.body.classList.toggle("k2-lg-edit", on);
@@ -5032,19 +5042,26 @@ function lgNodeAt(x, y){
   const t = [...el.childNodes].find((c)=>c.nodeType === 3 && c.data.trim()); return t || null;
 }
 document.addEventListener("click", (e)=>{
-  if (!LG_EDIT || e.target.closest("#k2LgBar,.k2-modal-wrap,#kbFloating")) return;
+  if (!LG_EDIT || LG_PASSE || e.target.closest("#k2LgBar,.k2-modal-wrap,#kbFloating")) return;
+  const n = lgNodeAt(e.clientX, e.clientY);
+  /* pas de texte sous le doigt (un dessin, une case, une partie du corps) : le bouton marche comme d'habitude */
+  if (!n) return; { const g = document.createRange(); g.selectNodeContents(n); if (![...g.getClientRects()].some((q)=>e.clientX > q.left - 8 && e.clientX < q.right + 8 && e.clientY > q.top - 8 && e.clientY < q.bottom + 8)) return; }
   e.preventDefault(); e.stopImmediatePropagation();
-  const n = lgNodeAt(e.clientX, e.clientY); if (!n || !n.parentNode || LG_SKIP.has(n.parentNode.nodeName)) return;
+  if (!n || !n.parentNode || LG_SKIP.has(n.parentNode.nodeName)) return;
   const orig = LG_ORIG.get(n) ?? n.data.trim(), cur = LG_MAP[orig] ?? orig;
-  lgEditOne(orig, cur);
+  lgEditOne(orig, cur, n.parentElement.closest("button,a,summary"));
 }, true);
-function lgEditOne(orig, cur){
+const OUVRIR = { fr:"Ouvrir", en:"Open", es:"Abrir", ar:"فتح", ur:"کھولیں", fa:"باز کردن", zh:"打开", tr:"Aç", sw:"Fungua", pt:"Abrir", de:"Öffnen", ja:"開く", am:"ክፈት", ru:"Открыть" };
+let LG_PASSE = false;   // vrai le temps d'un « Ouvrir » : le bouton touché fait son travail normal
+function lgEditOne(orig, cur, lien){
   const extra = `<p class="notice" data-lg-keep>${E(T("lgOrig"))}</p><p data-lg-keep style="margin:0 0 8px;opacity:.85">${E(orig)}</p>
     <div class="kb-input"><textarea id="k2LgNew" rows="3" dir="auto" style="width:100%">${E(cur)}</textarea><button type="button" class="kb-btn" data-kb="k2LgNew" title="⌨">⌨</button></div>
-    <button type="button" class="secondary" id="k2LgBack" style="margin-top:6px">${E(T("lgBack"))}</button>`;
+    <button type="button" class="secondary" id="k2LgBack" style="margin-top:6px">${E(T("lgBack"))}</button>` +
+    (lien ? ` <button type="button" class="secondary" id="k2LgOuvre" style="margin-top:6px">${E(OUVRIR[L()] || OUVRIR.en)} ➜</button>` : "");
   const p = kModal({ title: T("lgEditT"), ok: T("lgSave"), okClass: "k2-btn-ok", neutral: true, extra });
   const w = document.querySelector(".k2-modal-wrap:last-of-type");
   $("#k2LgBack", w).addEventListener("click", ()=>{ $("#k2LgNew", w).value = orig; });
+  if (lien) $("#k2LgOuvre", w).addEventListener("click", ()=>{ w.querySelector('[data-k2="no"]').click(); LG_PASSE = true; try { lien.click(); } finally { LG_PASSE = false; } });
   p.then((ok)=>{ if (!ok) return; const v = ($("#k2LgNew", w) || {}).value; lgSet(orig, v); });
   setTimeout(()=>{ const t = $("#k2LgNew", w); if (t){ t.focus(); t.select(); } }, 50);
 }

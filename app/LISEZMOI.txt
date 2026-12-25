@@ -1,4 +1,4 @@
-AMUDDU, l'app, version 3.0.2. © E.J.A.
+AMUDDU, l'app, version 3.0.3. © E.J.A.
 
 ADRESSE
 https://amuddu-app.vercel.app/app/ (hébergé par Vercel)
@@ -65,7 +65,7 @@ si l'app devient très utilisée, il faudra un service dédié.
 Règles : https://operations.osmfoundation.org/policies/nominatim/ et https://ovp.dresel.systems/en/faq.html
 
 PUBLIER UNE NOUVELLE VERSION
-Changez VERSION dans sw.js et dans js/core.js (par exemple 3.0.3), sinon les téléphones gardent l'ancienne copie
+Changez VERSION dans sw.js et dans js/core.js (par exemple 3.0.4), sinon les téléphones gardent l'ancienne copie
 et les Réglages affichent l'ancien numéro.
 GitHub Pages se met à jour tout seul. Vercel aussi, une fois le dépôt relié ; ses réglages sont dans vercel.json, à la racine
 du dépôt : il n'y a rien à remplir.

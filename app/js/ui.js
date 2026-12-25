@@ -79,7 +79,7 @@ UI.bar = (first) => {
   const fwd = L > UI.b1.x; UI.b1.to(L, { d: .82, r: fwd ? .46 : .26 }); UI.b2.to(R, { d: .82, r: fwd ? .26 : .46 });
 };
 UI.sync = () => { const deep = Nav.stack.some((l) => !l.gone), ong = !!S.get("k2-ong", false); document.body.classList.toggle("deep", deep); document.body.classList.toggle("ong", ong); const top = Nav.top(), tone = (top && !top.gone && (top.sc.bar || top.sc.tone)) || Screens.tones[TAB]; document.documentElement.style.setProperty("--top", tone); const m = $("#tc"); m && m.setAttribute("content", tone); };
-UI.all = () => { document.documentElement.lang = pageLang(); document.documentElement.dir = LG.dir(); document.title = "AMUDDU, " + U("tagline").replace(/^./, (c) => c.toLocaleLowerCase(LOCALE[LANG])); if (UI.hold) UI.stale = true; else { TABS.forEach((t) => { const v = UI.view(t); if (t === TAB) UI.mount(v, Screens[t]({}), false, true); else v.innerHTML = ""; }); Nav.stack.forEach((l) => UI.draw(l, true)); } UI.bar(true); $("#sos span").textContent = "SOS"; UI.sync(); };
+UI.all = () => { document.documentElement.lang = pageLang(); document.documentElement.dir = LG.dir(); document.title = "AMUDDU, " + U("tagline").replace(/^./, (c) => c.toLocaleLowerCase(LOCALE[LANG])); if (UI.hold) UI.stale = true; else { TABS.forEach((t) => { const v = UI.view(t); if (t === TAB) UI.mount(v, Screens[t]({}), false, true); else v.innerHTML = ""; }); Nav.stack.forEach((l) => UI.draw(l, true)); $$(".write").forEach((w) => { redraw("pair"); w._again && w._again(); }); } UI.bar(true); $("#sos span").textContent = "SOS"; UI.sync(); };
 
 /* transitions globales : langue (fondu) et thème (cercle) */
 function morph(fn, at) {
@@ -97,7 +97,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", Theme.appl
 async function setLang(code) {
   const p = LG.packs(), own = p[code] && p[code].perso, base = own ? (LANGS.includes(p[code].base) ? p[code].base : "en") : code;
   await need(base, own ? code : null); if (known(code)) langUsed(code);
-  AMU.visit = AMU.own = ""; S.set("k2-lg-on", own ? code : null); LANG = base; S.put("medical-traveler-language", LANG); LG.load(); Kb.lang = null; morph(() => UI.all());
+  AMU.visit = ""; AMU.own = own ? code : ""; S.set("k2-lg-on", own ? code : null); LANG = base; S.put("medical-traveler-language", LANG); LG.load(); await need(other()); Kb.lang = null; morph(() => UI.all());
 }
 
 /* ---------- événements ---------- */
@@ -118,6 +118,25 @@ document.addEventListener("focusin", (e) => { if (Kb.target && e.target !== Kb.t
 if (window.visualViewport) { const f = () => { if (Kb.target) return; const k = Math.max(0, appH() - visualViewport.height - visualViewport.pageTop); document.documentElement.style.setProperty("--kb", (k > 80 ? k : 0) + "px"); if (k > 80 && !FRAMED) scrollTo(0, 0); }; visualViewport.addEventListener("resize", f); visualViewport.addEventListener("scroll", f); }
 /* la page elle-même ne doit jamais rester décalée après une saisie, une rotation ou un retour dans l'app */
 if (navigator.standalone === true) { const top = () => { if (scrollY || scrollX) scrollTo(0, 0); }; for (const n of ["focusout", "orientationchange", "pageshow", "resize"]) addEventListener(n, () => [0, 60, 220, 420].forEach((d) => setTimeout(top, d))); document.addEventListener("visibilitychange", top); }
+
+/* ---------- Android : le bouton Retour referme ce qui est ouvert au lieu de quitter l'app ----------
+   Une entrée d'historique par écran ouvert, et une hors de l'accueil. Refermé par sa croix ou d'un geste, l'écran rend la sienne. */
+const Retour = {
+  n: 0, moi: 0, t: 0, at: () => (history.state && history.state.amu) || 0,
+  open: () => (TAB === "home" ? 0 : 1) + Nav.stack.filter((l) => !l.gone).length + Layers.list.filter((l) => !/(^| )(first|gate)( |$)/.test(l.el.className)).length,
+  later() { clearTimeout(Retour.t); Retour.t = setTimeout(Retour.sync, 40); },
+  sync() {
+    if (Retour.moi) return; const n = Retour.open(); while (Retour.n < n) history.pushState({ amu: ++Retour.n }, "");
+    /* sans réponse du navigateur, on relit où en est l'historique */
+    if (Retour.n > n) { Retour.moi = setTimeout(() => { Retour.moi = 0; Retour.n = Retour.at(); Retour.later(); }, 1500); history.go(n - Retour.n); }
+  },
+  back() {
+    Retour.n = Retour.at(); if (Retour.moi) { clearTimeout(Retour.moi); Retour.moi = 0; return Retour.later(); }
+    if (Retour.open() > Retour.n) { const l = Layers.top(); if (l) l.close(); else if (Nav.stack.some((x) => !x.gone)) Nav.pop(); else UI.tab("home"); } Retour.later();
+  },
+  start() { Retour.n = Retour.at(); [Layers, UI].forEach((o) => { const f = o.sync; o.sync = () => { f(); Retour.later(); }; }); addEventListener("popstate", Retour.back); }
+};
+if (ANDROID && !FRAMED) Retour.start();
 
 Object.assign(A, {
   back: () => { haptic(); Nav.pop(); },

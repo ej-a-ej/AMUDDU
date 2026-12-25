@@ -1,33 +1,37 @@
-AMUDDU, l'app, version 3.0.1. © E.J.A.
+AMUDDU, l'app, version 3.0.2. © E.J.A.
 
 ADRESSE
-https://ej-a-ej.github.io/AMUDDU/app/
+https://amuddu-app.vercel.app/app/ (hébergé par Vercel)
+La même chose reste à l'ancienne adresse : https://ej-a-ej.github.io/AMUDDU/app/ (GitHub Pages).
+Les voix enregistrées, lourdes, sont toujours prises à l'ancienne adresse : ne la fermez pas.
 Le site d'origine, à côté, garde sa propre page.
 
 INSTALLER SUR L'IPHONE
 1. Ouvrez cette adresse dans Safari, avec Internet, une seule fois.
 2. Touchez Partager, puis « Sur l'écran d'accueil ».
 3. Ouvrez AMUDDU depuis son icône. Elle marche ensuite en mode avion.
-Seuls l'envoi d'un SOS, la recherche de soins et le téléchargement de la traduction automatique demandent du réseau.
+Demandent du réseau : envoyer un message (SOS, « Je vais bien », dossier), chercher des soins, ouvrir une carte,
+télécharger une voix ou la traduction automatique.
 
 REPRENDRE LES DONNÉES DU SITE
 L'iPhone sépare les données de Safari et celles de l'app installée.
 Sur le site : « Faire une sauvegarde ». Dans l'app : Mon espace > Réglages > « Restaurer une sauvegarde ».
 
 OUVRIR DIRECTEMENT UN ÉCRAN (affiche, QR code, étiquette NFC)
-Ajoutez à l'adresse : ?go=talk (face à face)  ?go=sos  ?go=lost  ?go=hurt  ?go=free  ?go=care  ?go=id
+Ajoutez à l'adresse : ?go=talk (face à face)  ?go=sos  ?go=lost  ?go=hurt  ?go=free  ?go=care  ?go=id  ?go=parler
 
 OUVRIR DANS UNE LANGUE
 Ajoutez à l'adresse : ?l=ar (arabe), ?l=ht (créole haïtien), ?l=x-bam (bambara)… C'est ce que fait la vitrine.
 Dans l'app, Mon espace > « Faire passer AMUDDU » montre un code à scanner pour chaque langue.
-Ces codes sont dans js/passer.js : si l'adresse de l'app change, il faut les refaire.
+Ces codes sont dans js/passer.js : si l'adresse de l'app change, il faut les refaire (et icons/qr.svg aussi).
 
 LES 60 LANGUES (61 choix : le tachelhit s'écrit en lettres latines ou en tifinagh)
 js/lang/<code>.js : les 14 langues dont toute l'interface est traduite. Un fichier par langue, chargé seulement quand on en a besoin.
 js/mots/<code>.js : les phrases, les mots et la fiche d'urgence de chaque langue. Les textes sont séparés par des barres verticales,
 toujours dans le même ordre que dans js/mots/fr.js. Pour corriger une phrase, changez-la sans déplacer les barres.
 js/plan.js : l'ordre des phrases et leurs rayons.
-Dans js/base.js (liste ALL), un nom entre crochets marque une langue « à relire » : retirez les crochets quand elle est relue.
+Dans js/base.js (liste ALL), un nom entre crochets marque une langue très fragile : l'app le signale.
+Aucune langue n'a encore été relue par une personne dont c'est la langue.
 
 RECEVOIR LES CORRECTIONS
 services.json : écrivez votre adresse dans "contact": "nom@exemple.org". L'app propose alors aux gens de vous envoyer
@@ -36,10 +40,12 @@ par e-mail les phrases qu'ils ont corrigées. Laissez vide pour ne pas afficher 
 LES VOIX
 voix/<code>-<empreinte>.bin : les voix enregistrées, un fichier par langue. js/voix-liste.js en donne la liste.
 Ce sont des voix de synthèse (voir licences.txt). Si une phrase change, sa voix ne lui correspond plus : il faut la réenregistrer.
-Quand l'app est installée, elle garde toutes les voix ; sinon elle garde celles des deux langues utilisées.
+Quand l'app est installée, elle prend d'elle-même toutes les voix (une quarantaine de Mo), et reprend celles qui changent ;
+sinon elle garde celles des langues déjà utilisées. Un ancien paquet parle encore tant que le nouveau n'est pas arrivé.
 
 LA TRADUCTION AUTOMATIQUE
-js/trad.js, js/moteur.js, js/moteur-*.wasm : le moteur, dans le téléphone. Les modèles (20 à 45 Mo par sens) viennent de
+js/trad.js, js/moteur.js, js/moteur-*.wasm : le moteur, dans le téléphone. Les modèles (20 à 52 Mo chacun ; entre deux langues autres
+que l'anglais, il en faut deux par sens) viennent de
 cdn.jsdelivr.net quand la personne le demande, une seule fois. Leur contenu est contrôlé avant usage.
 
 INFORMATIONS LÉGALES
@@ -51,13 +57,18 @@ Ces apps ouvrent les liens dans leur propre fenêtre, qui ne peut ni installer A
 L'app le voit et propose d'ouvrir Safari ou Chrome.
 
 RECHERCHE DE SOINS
-services.json donne les adresses des services OpenStreetMap. Mettez "actif": false pour couper la recherche
-sans publier une nouvelle version. Nominatim accepte une demande par seconde pour tous les utilisateurs réunis :
+services.json donne les adresses des services OpenStreetMap : "soins" pour l'app depuis la 3.0.2, "lieux" pour les versions d'avant.
+Mettez "actif": false pour couper la recherche sans publier une nouvelle version. Pour changer une adresse, il faut aussi
+l'ajouter dans index.html (connect-src) et publier une nouvelle version. « {zone} » est remplacé par la partie du monde.
+Le serveur overpass-api.de est réservé à la communauté OpenStreetMap : ne pas y brancher l'app. Nominatim accepte une demande par seconde pour tous les utilisateurs réunis :
 si l'app devient très utilisée, il faudra un service dédié.
-Règles : https://operations.osmfoundation.org/policies/nominatim/
+Règles : https://operations.osmfoundation.org/policies/nominatim/ et https://ovp.dresel.systems/en/faq.html
 
 PUBLIER UNE NOUVELLE VERSION
-Changez VERSION dans sw.js (par exemple 3.0.2), sinon les téléphones gardent l'ancienne copie.
+Changez VERSION dans sw.js et dans js/core.js (par exemple 3.0.3), sinon les téléphones gardent l'ancienne copie
+et les Réglages affichent l'ancien numéro.
+GitHub Pages se met à jour tout seul. Vercel aussi, une fois le dépôt relié ; ses réglages sont dans vercel.json, à la racine
+du dépôt : il n'y a rien à remplir.
 
 CAPTURES
 captures/ : quatre images que les téléphones Android montrent au moment d'installer. L'app ne les charge pas.

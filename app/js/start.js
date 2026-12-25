@@ -15,7 +15,7 @@
   var q = (/[?&]l=([a-z-]{2,10})(?:&|$)/.exec(location.search) || [])[1] || "", a = json("k2-lg-on"), own = "";
   if (LANGS.indexOf(q) < 0 && !plus(q)) q = "";
   /* les langues du téléphone que l'app connaît, dans l'ordre */
-  var tel = (navigator.languages || [navigator.language || "en"]).map(function (x) { x = x.toLowerCase(); var k = x.split("-")[0]; return TEL[k] || k; }).filter(function (x) { return LANGS.indexOf(x) >= 0 || plus(x); });
+  var tel = (navigator.languages || [navigator.language || "en"]).map(function (x) { x = x.toLowerCase(); var k = x.split("-")[0]; return /^shi-latn/.test(x) ? "x-shi-latn" : TEL[k] || k; }).filter(function (x) { return LANGS.indexOf(x) >= 0 || plus(x); });
   /* « k2-lg-on » absent : personne n'a choisi à la main. Une langue rangée d'office par la page du site ne compte pas, celle du téléphone passe avant */
   if (raw("k2-lg-on") === null && (l === "en" || tel.indexOf(l) >= 0)) l = null;
   var saved = !q && LANGS.indexOf(l) >= 0;
@@ -54,5 +54,5 @@
   first.forEach(get);
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", function () { core.forEach(get); }); else core.forEach(get);
   setTimeout(lost, 20000);
-  doc.addEventListener("click", function (e) { if (e.target && e.target.id === "retry") location.reload(); });
+  doc.addEventListener("click", function (e) { if (e.target && e.target.id === "retry") { e.preventDefault(); location.reload(); } });
 })();

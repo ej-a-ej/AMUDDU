@@ -2,7 +2,7 @@
    Ensuite elle s'ouvre toujours depuis cette copie, même sans réseau ; une nouvelle version se télécharge en silence.
    Le nom du cache ne commence pas par « amuddu- » : le site d'origine efface les caches portant ce préfixe.
    PUBLIER UNE NOUVELLE VERSION : changer VERSION ci-dessous, et rien d'autre dans ce fichier sauf si un fichier s'ajoute. */
-const VERSION = "3.0.1", CACHE = "app-amuddu-" + VERSION;
+const VERSION = "3.0.2", CACHE = "app-amuddu-" + VERSION;
 /* ces deux réserves survivent aux mises à jour : les voix (un paquet par langue) et les modèles de traduction */
 const VOIX = "app-amuddu-voix", TRAD = "app-amuddu-trad";
 const LANGUES = "fr en es ar ur fa zh tr sw pt de ja am ru".split(" ");
@@ -20,9 +20,11 @@ self.addEventListener("install", (e) => e.waitUntil((async () => {
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith("app-amuddu-") && k !== CACHE && k !== VOIX && k !== TRAD) await caches.delete(k);
   await self.clients.claim();
-  /* si l'app est rangée dans un sous-dossier du site d'origine, on lui rend sa propre page hors ligne */
-  try { const up = new URL("../", self.registration.scope), old = (await caches.keys()).find((k) => k.startsWith("amuddu-")); if (old) { const r = await fetch(new URL("index.html", up), { cache: "reload" }); if (r.ok) await (await caches.open(old)).put(new URL("index.html", up), r); } } catch (x) {}
 })()));
+/* si l'app est rangée dans un sous-dossier du site d'origine, on lui rend sa propre page hors ligne. Personne n'attend ce téléchargement : ni la copie de l'app, ni une page rouverte */
+self.addEventListener("activate", async () => {
+  try { const up = new URL("../", self.registration.scope), old = (await caches.keys()).find((k) => k.startsWith("amuddu-")); if (old) { const r = await fetch(new URL("index.html", up), { cache: "reload" }); if (r.ok) await (await caches.open(old)).put(new URL("index.html", up), r); } } catch (x) {}
+});
 self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url); if (r.method !== "GET" || u.origin !== location.origin) return;
   /* les adresses des services de soins se lisent toujours en ligne : on peut les changer ou les couper sans nouvelle version */

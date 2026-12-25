@@ -5,6 +5,8 @@ Licences des éléments extérieurs utilisés par AMUDDU / Licences of the third
 3. opus-decoder 0.7.12 (https://github.com/eshaz/wasm-audio-decoders), avec simple-yenc : MIT ; libopus (https://opus-codec.org) : BSD
 4. fxtranslate 0.5.1 (https://github.com/gregtatum/translations) et modèles Firefox Translations (https://github.com/mozilla/translations) : MPL 2.0
 5. Voix enregistrées / Recorded voices
+6. Lieux de soins / Care places : © contributeurs OpenStreetMap / OpenStreetMap contributors (https://www.openstreetmap.org/copyright) : ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)
+7. Site d'origine / Original website : jsQR 1.4.0, © Cosmo Wolfe (https://github.com/cozmo/jsQR) : Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 
 
 ==================== 1. PHOSPHOR ICONS ====================
@@ -594,9 +596,9 @@ Les fichiers voix/*.bin contiennent des voix de synthèse, enregistrées à l'av
 The voix/*.bin files contain synthetic voices, recorded in advance with these programs.
 
 Supertonic 3, © 2025 Supertone Inc. (https://github.com/supertone-inc/supertonic)
-Programme : licence MIT. Modèle : licence OpenRAIL-M, qui interdit certains usages (tromper, nuire…). Les phrases ont été enregistrées avec lui.
-Program: MIT licence. Model: OpenRAIL-M licence, which forbids some uses (deceiving, harming…). The phrases were recorded with it.
-Langues / Languages : French, English, Spanish, Portuguese, German, Turkish, Russian, Arabic, Japanese, Italian, Romanian, Ukrainian, Polish, Dutch, Hindi, Vietnamese, Korean, Indonesian, Greek, Bosnian, Croatian, Serbian, Hungarian, Czech, Bulgarian.
+Programme : licence MIT. Modèle : licence OpenRAIL-M (https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), qui interdit certains usages : tromper, nuire, donner un avis médical… Les phrases ont été enregistrées avec lui.
+Program: MIT licence. Model: OpenRAIL-M licence (https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), which forbids some uses: deceiving, harming, giving medical advice… The phrases were recorded with it.
+Langues / Languages : French, English, Spanish, Portuguese, German, Turkish, Russian, Arabic, Japanese, Italian, Romanian, Ukrainian, Polish, Dutch, Hindi, Vietnamese, Korean, Indonesian, Greek, Bosnian, Croatian, Serbian, Hungarian, Czech, Bulgarian, Slovak, Swedish, Danish.
 Avec la voix d'une langue aux sons proches / With the voice of a similar-sounding language : Swahili, Georgian (Croatian voice); Amharic, Bambara, Wolof, Somali, Tigrinya, Oromo, Malagasy, Filipino, Fula (Indonesian voice); Haitian Creole, Guadeloupean Creole, Martinican Creole, Réunion Creole, Mauritian Creole (French voice); Armenian (Bulgarian voice); Kurdish, Azerbaijani (Turkish voice); Tamil, Punjabi (Hindi voice); Mongolian (Ukrainian voice).
 
 Kokoro 82M v1.0, hexgrad (https://github.com/hexgrad/kokoro) : Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
@@ -614,4 +616,4 @@ Langue / Language : Bengali.
 OpenBible, modèles VITS / VITS models (https://github.com/coqui-ai/TTS), d'après les enregistrements de Biblica / from recordings by Biblica (https://open.bible)
 Licence Creative Commons BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). De nouvelles phrases ont été produites avec ces voix.
 Creative Commons BY-SA 4.0 licence. New phrases were produced with these voices.
-Les fichiers voix/ de ces langues sont, eux aussi, sous licence CC BY-SA 4.0 / The voix/ files of these languages are also under CC BY-SA 4.0 : Lingala, Hausa.
+Les fichiers voix/ de ces langues sont, eux aussi, sous licence CC BY-SA 4.0 / The voix/ files of these languages are also under CC BY-SA 4.0 : Lingala, Hausa, Yoruba.

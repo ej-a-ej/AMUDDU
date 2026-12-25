@@ -32,7 +32,7 @@ const Inst = { sheet: () => UI.sheet({ title: U("instT"), body: `<div class="how
 /* ================= OÙ ÊTES-VOUS ? un seul choix règle les numéros et la langue d'en face ================= */
 function setCountry(c) {
   S.set("k2-country", c === zoneCountry() ? null : c); S.set("k2-other-lang", null); Near.ix = null; S.set("k2-app-moved", ""); haptic(12);
-  return need(other()).then(() => { $$(".where b").forEach((b) => { b.textContent = countryName(c); anim(b, [{ transform: "translateY(9px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260 }); }); redraw("emrow", "sosnums", "crisis", "moved"); pairChanged(); const l = Nav.top(); if (l && l.name === "settings") UI.draw(l, true); UI.toast(U("whereOk", countryName(c)), "map-pin-f"); });
+  $$(".sos-n [data-a=country]").forEach((b) => { b.innerHTML = esc(countryName(c)) + icon("caret-down"); }); redraw("emrow", "sosnums", "crisis"); return need(other()).then(() => { $$(".where b").forEach((b) => { b.textContent = countryName(c); anim(b, [{ transform: "translateY(9px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260 }); }); redraw("emrow", "sosnums", "crisis", "moved"); pairChanged(); const l = Nav.top(); if (l && l.name === "settings") UI.draw(l, true); UI.toast(U("whereOk", countryName(c)), "map-pin-f"); });
 }
 A.country = () => {
   const z = zoneCountry(), cur = country(), all = Object.keys(D.EMERGENCY).filter((c) => c !== "INT").map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE[LANG]));
@@ -67,7 +67,7 @@ const Find = {
     { const me = LG.mine(), o = other(); Say.d(me).p.forEach((t, i) => { if (t && i < 171 && Say.both(i)) push(6, "ph" + i, Say.text(i, me), Say.text(i, o, false), PLAN.di[i], phraseCol(i), () => Find.then(() => { Say.keep(i); A.duo(null, null, null, i); }), "", 1); }); }
     const st = (id, t, ic, go, k) => at(id, t, U("settings"), ic, "#55606e", go, k, 6); st("lang", U("lang"), "translate", () => Nav.push("langs"), "language idioma lingua sprache لغة 语言 言語 язык dil lugha"); st("look", U("look") + " : " + U("light") + ", " + U("dark"), "moon", () => Nav.push("settings")); st("save", T("save"), "download-simple", () => Nav.push("settings"), kw[10]); st("rest", T("restore"), "upload-simple", () => Nav.push("settings"), kw[10]); st("ong", U("simpT"), "squares-four", () => Nav.push("settings")); st("priv", U("privT"), "shield-check", () => Nav.push("priv"), kw[11]); st("legal", U("legalT"), "scroll", () => Nav.push("legal"), kw[11] + " mentions legal notice imprint impressum licence license conditions éditeur"); st("notice", T("notice"), "question", () => Nav.push("notice")); st("disc", T("discT"), "sparkle", () => discover(false)); st("kb", U("kbT"), "keyboard", () => Nav.push("settings")); st("erase", T("erase"), "trash", () => Nav.push("settings"));
     emNums().forEach(([k, n]) => push(1, "em" + n, `${U(k)} · ${n}`, U("emTxt"), EMI[k], COL.red, () => openUrl("tel:" + n), kw[0], 10));
-    (D.LOST[LANG] || D.LOST.en)[2].forEach((t, i) => push(2, "w" + i, cap(t), N(7), LI[i], COL.green, () => Find.then(() => { S.set("k2-lost-what", i); A.lost(); }), "", 6));
+    (D.LOST[LG.mine()] || D.LOST.en)[2].forEach((t, i) => push(2, "w" + i, cap(t), N(7), LI[i], COL.green, () => Find.then(() => { S.set("k2-lost-what", i); A.lost(); }), "", 6));
     D.SECTIONS.forEach((s) => { const sc = Q("sec." + s.id); push(3, "s" + s.id, sc, N(3), SI[s.id], COL.plum, () => Find.pain(s.id), "", 5); s.q.forEach((q) => { const k = s.id + "." + q.k, t = Q("q." + k); push(3, "q" + k, t, sc, SI[s.id], COL.plum, () => Find.pain(s.id, k), "", 2); q.o.forEach((o) => { if (!DULL.test(o) && optT(o).length > 1) push(3, "o" + k + o, optT(o), t, SI[s.id], COL.plum, () => Find.pain(s.id, k, o), "", 3); }); }); });
     Store.card.folders.forEach((f) => push(4, "f" + f.id, clean(Store.fname(f)), f.locked ? "••••" : String(f.notes || "").split("\n")[0] || typeName(f.type), FI[f.type] || "folder-simple", f.color || COL.green, () => Find.then(() => Nav.push("folder", { id: f.id })), f.locked ? "" : f.notes + " " + f.numbers.map((n) => n.num).join(" "), 14));
     Store.sos().forEach((n) => push(4, "c" + n, Store.sosNames()[n] || n, n, "phone", COL.red, () => openUrl("tel:" + digits(n)), "", 14)); Store.health.meds.forEach((m) => push(4, "m" + m.id, m.nom, medTimes(m).join(" · "), "pill", COL.plum, () => Find.then(tab("sante", "tracks")), "", 12)); Store.health.rdvs.forEach((r) => push(4, "r" + r.id, r.label || U("appts"), r.date + " " + r.time, "calendar-check", COL.plum, () => Find.then(tab("sante", "tracks")), "", 12));
@@ -87,7 +87,7 @@ const Find = {
 A.find = (b) => {
   const from = (b && b.closest && b.closest(".ask-bar")) || $(".view.on .ask-bar"); let ix = null, res = [];
   UI.full({ from, tone: "var(--bg)", cls: "find-full", label: U("find"), body: `<div class="find-bar"><label class="srch">${icon("magnifying-glass")}<input id="fq" type="search" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${esc(U("find"))}" aria-label="${esc(U("find"))}" dir="auto"></label><button class="find-x" data-close>${esc(O(9))}</button></div><div class="full-scroll" data-scroll><div class="find-res" id="fr" aria-live="polite"></div></div>`, ready: (w) => {
-    const q = $("#fq", w), out = $("#fr", w), li = (r, i) => `<button class="row" data-n="${i}" style="--d:${Math.min(i, 8)}"><i class="tile" style="--c:${r.tint}">${icon(r.ic)}</i><span class="row-t"><b dir="auto">${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}</span>${icon("caret-right", "chev")}</button>`;
+    const q = $("#fq", w), out = $("#fr", w), li = (r, i) => `<button class="row" data-n="${i}" style="--d:${Math.min(i, 8)}"><i class="tile" style="--c:${r.tint}">${icon(r.ic)}</i><span class="row-t"><b dir="auto">${esc(r.t)}</b>${r.s ? `<small>${esn(r.s)}</small>` : ""}</span>${icon("caret-right", "chev")}</button>`;
     const draw = () => {
       ix = ix || Find.index(); const v = q.value.trim(); w.classList.toggle("typing", !!v);
       if (!v) { const u = Find.use(), best = ["duo", "talk", "lost", "hurt", "care0", "id", "contacts", "where"].map((id) => ix.find((e) => e.id === id)).filter(Boolean).concat(ix.filter((e) => u[e.id] && e.g !== 1)).filter((e, i, a) => a.indexOf(e) === i).sort((a, c) => (u[c.id] || 0) - (u[a.id] || 0)).slice(0, 8); res = best; out.innerHTML = `<h2>${esc(U("findOften"))}</h2>${group(...res.map(li))}<h2>${esc(U("emNums"))} · ${esc(countryName(country()))}</h2>${emGrid()}`; return; }
@@ -113,10 +113,10 @@ A.idshow = (b) => {
 };
 
 /* donner l'app à quelqu'un : un code dans sa langue (js/passer.js) */
-A.pass = async () => { if (await AMU.load("js/passer.js")) Passer.open(); };
+A.pass = async () => { if (await AMU.load("js/passer.js")) Passer.open(); else UI.toast(U("wrFail"), "wifi-slash", 3600); };
 
 /* la même fiche, en image pour l'écran verrouillé (js/ecran.js) */
-A.wall = async (b) => { if (!meFull() && !Store.sos().length) return A.editme(); const s = b && b.closest ? b.closest(".row") : null; if (await AMU.load("js/ecran.js")) { await need(other()); Wall.open(s); } };
+A.wall = async (b) => { if (!meFull() && !Store.sos().length) return A.editme(); const s = b && b.closest ? b.closest(".row") : null; if (await AMU.load("js/ecran.js")) { await need(other()); Wall.open(s); } else UI.toast(U("wrFail"), "wifi-slash", 3600); };
 
 /* ================= INFORMATIONS LÉGALES : un seul texte, legal.html, lu aussi hors de l'app ================= */
 const legalDoc = async (id, el) => {
@@ -169,7 +169,7 @@ A.discover = () => discover(false);
 
 /* ================= LIEN OUVERT DANS INSTAGRAM, TIKTOK… : on passe d'abord dans le vrai navigateur ================= */
 const gate = (go) => {
-  const n = IOS ? "Safari" : "Chrome", u = location.origin + location.pathname, href = IOS ? "x-safari-" + u : `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+  const n = IOS ? "Safari" : "Chrome", u = location.origin + location.pathname + (AMU.visit ? "?l=" + LG.code() : ""), href = IOS ? "x-safari-" + u : `intent://${u.split("://")[1]}#Intent;scheme=https;package=com.android.chrome;end`;
   UI.full({ tone: "#0f4636", cls: "gate disco", label: U("inT"), body: `<div class="dsc" aria-hidden="true"><div class="dsc-i play">${Scene.html(0, 0)}</div></div><div class="gt"><h1>${esc(U("inT"))}</h1><p>${esc(U("inX", n))}</p><a class="btn" href="${esc(href)}">${icon("compass")}<span>${esc(U("inGo", n))}</span></a><div class="two"><button class="btn soft" data-cp>${icon("link-simple")}<span>${esc(U("inCopy"))}</span></button><button class="btn plain" data-stay>${esc(U("inStay"))}</button></div></div><div class="gp" aria-hidden="true">${icon("arrow-up")}<b>•••</b></div>`, ready: (w, close) => {
     w.dataset.lock = "1"; $("[data-cp]", w).onclick = () => A.copy(null, u); $("[data-stay]", w).onclick = () => { S.set("k2-app-stay", true); haptic(); go(); setTimeout(close, 60); };
   } });
@@ -187,7 +187,7 @@ addEventListener("click", (e) => {
 /* ================= SUR ORDINATEUR : l'app à droite, un code pour l'ouvrir sur le téléphone ================= */
 const Desk = () => {
   const d = $("#desk"), wide = matchMedia("(min-width:900px) and (min-height:560px)");
-  const draw = (e) => { d.hidden = !wide.matches; if (!wide.matches) { if (e) { UI.b1 = null; UI.bar(true); } return; } d.innerHTML = `${Scene.html(1, 1)}<div class="desk-t" dir="${LG.dir()}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="44" fill="none" stroke="#f6f4ee" stroke-width="10"/><circle cx="60" cy="60" r="11" fill="#f2bf40"/></svg><p class="desk-n">AMUDDU</p><p class="desk-s">${esc(U("tagline"))}</p><div class="desk-q"><img src="icons/qr.svg" alt="ej-a-ej.github.io/AMUDDU/app" width="132" height="132"><p><b>${esc(U("deskT"))}</b>${esc(U("deskTxt"))}</p></div></div>`; UI.b1 = null; UI.bar(true); };
+  const draw = (e) => { d.hidden = !wide.matches; if (!wide.matches) { if (e) { UI.b1 = null; UI.bar(true); } return; } d.innerHTML = `${Scene.html(1, 1)}<div class="desk-t" dir="${LG.dir()}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="44" fill="none" stroke="#f6f4ee" stroke-width="10"/><circle cx="60" cy="60" r="11" fill="#f2bf40"/></svg><p class="desk-n">AMUDDU</p><p class="desk-s">${esc(U("tagline"))}</p><div class="desk-q"><img src="icons/qr.svg" alt="amuddu-app.vercel.app/app" width="132" height="132"><p><b>${esc(U("deskT"))}</b>${esc(U("deskTxt"))}</p></div></div>`; UI.b1 = null; UI.bar(true); };
   wide.addEventListener("change", draw); draw(); return draw;
 };
 
@@ -209,13 +209,14 @@ const Desk = () => {
   else if (!sun || REDUCED() || go) { anim(sp, [{ opacity: 1 }, { opacity: 0 }], { delay: 80, duration: 220 }).finished.then(gone, gone); show(); }
   else { sun.style.opacity = 0; setTimeout(() => { const m = $("svg", sp), a = m.getBoundingClientRect(), ring = $(".ring", sun), b = ring.getBoundingClientRect(), k = 2 * ring.r.baseVal.value * Math.abs(ring.getScreenCTM().a) / (a.width * 88 / 120); m.animate([{ transform: "none" }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${k})` }], { duration: 720, easing: EASE_IO, fill: "forwards" }); sp.animate([{ backgroundColor: "#1f6545" }, { backgroundColor: "#1f654500" }], { duration: 480, delay: 140, easing: "ease-out", fill: "both" }); show(); setTimeout(() => { sun.style.opacity = ""; gone(); }, 730); }, 160); }
   /* raccourcis : ?go=sos, lost, hurt, free, care, id (affiche, étiquette NFC, appui long sur l'icône) */
-  const G = { talk: () => A.duo($(".t-ff")), sos: () => A.sos($("#sos")), lost: () => A.lost(), parler: () => UI.tab("parler"), hurt: () => A.hurt(), free: () => A.free($(".t-free")), care: () => A.care(), id: () => A.idshow() }; if (G[go]) { try { history.replaceState(null, "", location.pathname); } catch (e) {} setTimeout(G[go], 260); }
+  const G = { talk: () => A.duo($(".t-ff")), sos: () => A.sos($("#sos")), lost: () => A.lost(), parler: () => S.get("k2-ong", false) ? A.tabparler() : UI.tab("parler"), hurt: () => A.hurt(), free: () => A.free($(".t-free")), care: () => A.care(), id: () => A.idshow() }; if (G[go]) { try { history.replaceState(null, "", location.pathname); } catch (e) {} setTimeout(G[go], 260); }
   Way.get();
-  let day = ymd(), when = Scene.when(), zone = zoneCountry(); const wake = () => { if (document.hidden) return; if (ymd() !== day || Scene.when() !== when || zoneCountry() !== zone) { day = ymd(); when = Scene.when(); zone = zoneCountry(); need(other()).then(() => { if (!Nav.stack.length && !Layers.list.length && TAB === "home") UI.refreshTab(); }); } }; document.addEventListener("visibilitychange", wake); setInterval(wake, 60000);
+  let day = ymd(), when = Scene.when(), zone = zoneCountry(); const wake = () => { if (document.hidden) return; if (ymd() !== day || Scene.when() !== when || zoneCountry() !== zone) { day = ymd(); when = Scene.when(); zone = zoneCountry(); redraw("today", "rdvs", "habits"); need(other()).then(() => { if (!Nav.stack.length && !Layers.list.length && TAB === "home") UI.refreshTab(); }); } }; document.addEventListener("visibilitychange", wake); setInterval(wake, 60000);
   if ("serviceWorker" in navigator && !FRAMED && /^https?:$/.test(location.protocol)) {
     /* « nouvelle version » seulement si c'est bien notre copie qui tournait : TOTONOERU, sur le même site, peut tenir la page à la première visite */
     const ctl = navigator.serviceWorker.controller, had = !!ctl && ctl.scriptURL === new URL("sw.js", location.href).href;
-    navigator.serviceWorker.register("sw.js").then((r) => { r.addEventListener("updatefound", () => { const n = r.installing; n && n.addEventListener("statechange", () => { if (n.state === "activated" && had) UI.toast(U("newV"), "arrows-clockwise", 12000, { label: U("restart"), do: () => location.reload() }); }); }); }).catch(() => {});
+    const copie = () => navigator.serviceWorker.register("sw.js").then((r) => { r.addEventListener("updatefound", () => { const n = r.installing; n && n.addEventListener("statechange", () => { if (n.state === "activated" && had) UI.toast(U("newV"), "arrows-clockwise", 12000, { label: U("restart"), do: () => location.reload() }); }); }); }).catch(() => {});
+    copie(); addEventListener("online", () => { const c = navigator.serviceWorker.controller; if (!c || c.scriptURL !== new URL("sw.js", location.href).href) copie(); });
   }
   try { navigator.storage && navigator.storage.persist && !FRAMED && navigator.storage.persist(); } catch (e) {}
   /* les autres langues arrivent quand le téléphone n'a rien d'autre à faire : changer de langue devient immédiat, même sans réseau */
@@ -224,6 +225,6 @@ const Desk = () => {
     try { if ("serviceWorker" in navigator && !FRAMED && !navigator.serviceWorker.controller) await Promise.race([navigator.serviceWorker.ready.then(() => wait(400)), wait(12000)]); } catch (e) {}
     if (await AMU.load("js/icons2.js") && await AMU.load("js/duo.js")) { idle(Duo.warm); if (TAB === "parler") redraw("recents"); }
     /* les voix : ma langue et celle d'en face d'abord ; app installée, toutes les autres suivent, une par une */
-    await wait(1200); await Voix.tidy(); await Voix.warm(); const n = navigator.connection || {}; if (STANDALONE && !n.saveData && !/2g/.test(n.effectiveType || "") && S.get("k2-voix-auto", true)) { await wait(4000); Voix.keepAll(); }
+    await wait(1200); await Voix.tidy(); await Voix.warm(); const n = navigator.connection || {}; if (STANDALONE && !n.saveData && !/2g/.test(n.effectiveType || "") && S.get("k2-voix-auto", true)) { await wait(4000); Voix.keepAll((done, all) => { P.voix.w = { done, all }; redraw("voix"); }).catch(() => {}).then(() => { P.voix.k = undefined; redraw("voix"); }); }
   }; setTimeout(() => idle(rest), first ? 1500 : 2500);
 })();

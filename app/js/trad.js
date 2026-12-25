@@ -46,6 +46,8 @@ const Trad = {
   ready: async (r) => { for (const p of r) if (!(await Trad.have(p))) return false; return true; },
   async size(r) { let n = 0; for (const p of r) if (!(await Trad.have(p))) n += Trad.MO[p][2]; return n; },
   kept: async () => { const o = []; for (const p of Object.keys(Trad.MO)) if (await Trad.have(p)) o.push(p); return o; },
+  /* place prise en Mo, téléchargement interrompu et anciens modèles compris */
+  used: async () => { let n = 0; try { const c = await Trad.box(); for (const k of await c.keys()) n += +((await c.match(k)).headers.get("x-n") || 0); } catch (e) {} return n / 1048576; },
   wipe: async () => { Trad.stop(); await caches.delete(Trad.CACHE); },
   sum: async (b) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", b)))).replace(/=+$/, ""),
   async bytes(u, seen) { const r = await fetch(u); if (!r.ok) throw new Error(u + " " + r.status); if (!r.body || !r.body.getReader) { const b = await r.arrayBuffer(); seen(b.byteLength); return new Uint8Array(b); } const d = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await d.read(); if (done) break; a.push(value); n += value.length; seen(value.length); } const o = new Uint8Array(n); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; },
@@ -76,16 +78,18 @@ const Trad = {
   async card(el, text) {
     clearTimeout(Trad.t); const n = ++Trad.n, a = LG.mine(), b = other(), r = Trad.route(a, b), live = () => n === Trad.n && el.isConnected, put = (h) => { if (live()) el.innerHTML = h; };
     if (!r) return put(text ? note(U("wrNo"), "info") : "");
-    if (!(await Trad.ready(r))) { const q = Trad.route(b, a), all = [...new Set([...r, ...(q || [])])]; const mb = await Trad.size(r); if (!live()) return; el._get = r; el._mb = mb; return Trad.offer(el); }
+    if (!(await Trad.ready(r))) { const q = Trad.route(b, a), all = [...new Set([...r, ...(q || [])])]; const mb = await Trad.size(r); if (!live()) return; el._get = r; el._mb = mb; Trad.follow(el); return Trad.offer(el); }
     if (!text) return put(""); const old = $(".big", el); if (old) old.classList.add("wait"); else put(`<div class="tr"><h2>${icon("translate")}${esc(U("wrAuto"))}</h2><p class="big wait">…</p></div>`);
     let z; try { z = (await Trad.run(r, text)).trim(); } catch (e) { console.warn(e); return put(note(U("wrFail"), "warning")); } if (!live()) return; const x = { t: text, l: a, z, o: b }; el._x = x;
     const q = Trad.route(b, a), ok = q && await Trad.ready(q), mb = q && !ok ? await Trad.size(q) : 0; if (!live()) return;
     put(`<div class="tr"><h2>${icon("translate")}${esc(U("wrAuto"))}</h2><p class="big" lang="${tagOf(b)}" dir="${dirOf(b)}">${esc(z)}</p>${ok ? `<p class="bk"><small>${esc(U("wrBack"))}</small><span dir="auto">…</span></p>` : ""}<div class="two">${Voice.best(b) ? `<button class="btn" data-a="wsay">${icon("speaker-high")}<span>${esc(U("say"))}</span></button>` : ""}<button class="btn ${Voice.best(b) ? "soft" : ""}" data-a="wshow">${icon("chats-circle")}<span>${esc(U("show"))}</span></button></div>${q && !ok ? `<button class="btn plain small" data-a="wback">${esc(U("wrChk", mo(mb)))}</button>` : ""}<p class="mut">${esc(U("wrCare"))}</p></div>`);
     if (ok) { try { const k = await Trad.run(q, z), s = live() && $(".bk span", el); if (s) { s.textContent = k.trim(); anim(s, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); } } catch (e) {} }
   },
+  /* le téléchargement continue écran fermé : l'écran ouvert, même rouvert entre-temps, suit la progression puis traduit */
+  follow(el) { if (el._up) return; const up = el._up = () => { if (el.isConnected && Trad.busy) return Trad.offer(el); removeEventListener("amu-trad", up); el._up = null; const w = el.isConnected && el.closest(".write"); w && w._again(); }; addEventListener("amu-trad", up); },
   offer(el) { const b = Trad.busy, p = clamp(Trad.done / Trad.all, 0, 1); el.innerHTML = `<div class="tr"><h2>${icon("translate")}${esc(U("wrAuto"))}</h2><p class="mut">${esc(U("wrGetS"))}</p>${b ? `<div><b>${esc(U("dl"))}</b> <small>${Math.round(p * 100)} %</small><i class="pbar"><u style="--p:${p}"></u></i></div>` : `<button class="btn soft" data-a="wget">${icon("download-simple")}<span>${esc(U("wrGet", mo(el._mb)))}</span></button>`}</div>`; }
 };
-A.wget = async (b) => { const el = b.closest("#wa"), r = el._get; haptic(12); const p = Trad.get(r), up = () => el.isConnected && Trad.busy && Trad.offer(el); addEventListener("amu-trad", up); up(); const ok = await p; removeEventListener("amu-trad", up); if (!ok) { UI.toast(U("wrFail"), "warning", 4200); if (el.isConnected) Trad.offer(el); return; } const w = el.closest(".write"); w && w._again(); };
-A.wback = async (b) => { const el = b.closest("#wa"), q = Trad.route(other(), LG.mine()); haptic(12); b.classList.add("busy"); const up = () => { if (b.isConnected && Trad.busy) b.textContent = `${U("dl")} ${Math.round(clamp(Trad.done / Trad.all, 0, 1) * 100)} %`; }; addEventListener("amu-trad", up); const ok = await Trad.get(q); removeEventListener("amu-trad", up); if (!ok) UI.toast(U("wrFail"), "warning", 4200); const w = el.closest(".write"); w && w._again(); };
+A.wget = async (b) => { const el = b.closest("#wa"); haptic(12); const p = Trad.get(el._get); Trad.offer(el); if (!(await p)) UI.toast(U("wrFail"), "warning", 4200); };
+A.wback = async (b) => { const el = b.closest("#wa"), q = Trad.route(other(), LG.mine()); haptic(12); b.classList.add("busy"); const up = () => { if (b.isConnected && Trad.busy) b.textContent = `${U("dl")} ${Math.round(clamp(Trad.done / Trad.all, 0, 1) * 100)} %`; }; addEventListener("amu-trad", up); const ok = await Trad.get(q); removeEventListener("amu-trad", up); if (!ok) UI.toast(U("wrFail"), "warning", 4200); const w = el.isConnected && el.closest(".write"); w && w._again(); };
 A.wsay = (b) => { const x = b.closest("#wa")._x; haptic(); Wrote.keep(x); b.classList.add("busy"); Voice.say(x.z, x.o, () => b.classList.remove("busy")); };
 A.wshow = (b) => { const x = b.closest("#wa")._x; Wrote.keep(x); A.duo(b.closest(".tr"), null, null, x); };

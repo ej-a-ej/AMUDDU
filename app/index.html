@@ -4,10 +4,10 @@
 <head>
 <meta charset="utf-8">
 <title>AMUDDU, votre compagnon de voyage</title>
-<meta name="description" content="Se faire comprendre partout : 170 phrases du quotidien dites à voix haute, en 60 langues. Poser le téléphone entre deux personnes, montrer où on a mal, demander son chemin, prévenir ses proches. Hors ligne, gratuit, sans compte.">
+<meta name="description" content="Se faire comprendre partout : 170 phrases du quotidien en 60 langues, dont plus de 50 avec une voix enregistrée. Poser le téléphone entre deux personnes, montrer où on a mal, demander son chemin, prévenir ses proches. Hors ligne, gratuit, sans compte.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<!-- sécurité : l'app n'exécute que ses propres fichiers ; elle ne parle qu'à trois services de carte et, si on le demande, à celui qui héberge les modèles de traduction -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems https://cdn.jsdelivr.net; media-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
+<!-- sécurité : l'app n'exécute que ses propres fichiers ; elle ne parle qu'à trois services de carte, à GitHub pour les voix et, si on le demande, à celui qui héberge les modèles de traduction -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://ovp.dresel.systems https://overpass.private.coffee https://ej-a-ej.github.io https://cdn.jsdelivr.net; media-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" id="tc" content="#1f6545">
 <meta name="color-scheme" content="light dark">
@@ -19,8 +19,9 @@
 <meta property="og:title" content="AMUDDU, votre compagnon de voyage">
 <meta property="og:description" content="Posez le téléphone entre vous : chacun lit et entend sa langue. 60 langues, sans Internet, sans compte.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://ej-a-ej.github.io/AMUDDU/app/">
-<meta property="og:image" content="https://ej-a-ej.github.io/AMUDDU/app/icons/partage.jpg">
+<link rel="canonical" href="https://amuddu-app.vercel.app/app/">
+<meta property="og:url" content="https://amuddu-app.vercel.app/app/">
+<meta property="og:image" content="https://amuddu-app.vercel.app/app/icons/partage.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -29,7 +30,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="license" href="legal.html#licences-fr">
 <!-- premier dessin immédiat, sans attendre la feuille de style -->
-<style>html,body{margin:0;height:100%;background:#1f6545}#splash{position:fixed;inset:0;z-index:90;background:#1f6545;color:#fff;display:grid;place-items:center;align-content:center;gap:22px;text-align:center;font:600 17px/1.4 -apple-system,system-ui,sans-serif}#splash svg{width:120px;height:120px}#splash p,#splash button{display:none}#splash.lost p,#splash.lost button{display:block}#splash p{margin:0;max-width:280px}#splash button{border:0;border-radius:18px;background:#fff;color:#1f6545;font:inherit;padding:14px 26px}#app{visibility:hidden}</style>
+<style>html,body{margin:0;height:100%;background:#1f6545}#splash{position:fixed;inset:0;z-index:90;background:#1f6545;color:#fff;display:grid;place-items:center;align-content:center;gap:22px;text-align:center;font:600 17px/1.4 -apple-system,system-ui,sans-serif}#splash svg{width:120px;height:120px}#splash p,#retry{display:none}#splash.lost p,#splash.lost #retry,html:not([data-theme]) #splash p,html:not([data-theme]) #retry{display:block}#splash p{margin:0;max-width:280px}#retry{text-decoration:none;border:0;border-radius:18px;background:#fff;color:#1f6545;font:inherit;padding:14px 26px}#app{visibility:hidden}</style>
 <script src="js/start.js"></script>
 <link rel="stylesheet" href="css/app.css">
 <link rel="preload" as="font" type="font/woff2" href="fonts/lexend.woff2" crossorigin>
@@ -69,7 +70,7 @@
   <div id="fx" aria-hidden="true"></div>
   <div id="lgbar"></div>
 </div>
-<div id="splash"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="44" fill="none" stroke="#f6f4ee" stroke-width="10"/><circle cx="60" cy="60" r="11" fill="#f2bf40"/></svg><p>Connexion interrompue.<br>The connection was lost.</p><button id="retry" type="button">Réessayer · Retry</button></div>
+<div id="splash"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="44" fill="none" stroke="#f6f4ee" stroke-width="10"/><circle cx="60" cy="60" r="11" fill="#f2bf40"/></svg><p>Connexion interrompue.<br>The connection was lost.</p><a id="retry" href="./">Réessayer · Retry</a></div>
 <noscript><p style="position:fixed;inset:auto 0 12%;z-index:99;color:#fff;text-align:center;font:600 17px system-ui;padding:0 30px">AMUDDU a besoin de JavaScript. · AMUDDU needs JavaScript.<br><a style="color:#f2bf40" href="legal.html">Mentions légales</a></p></noscript>
 </body>
 </html>

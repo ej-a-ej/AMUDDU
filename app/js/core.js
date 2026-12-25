@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "3.0.1";
+const D = AMU.base, VERSION = "3.0.2";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
 Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {} });
@@ -67,12 +67,16 @@ const Photos = {
     return Photos.db || (Photos.db = new Promise((ok, no) => {
       const q = indexedDB.open("mt-photos", 1);
       q.onupgradeneeded = () => { try { q.result.createObjectStore("p"); } catch (e) {} };
-      q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+      /* iPhone : après un long passage en arrière-plan la base peut se fermer toute seule ; on la rouvre à la demande suivante */
+      q.onsuccess = () => { const d = q.result; d.onclose = () => { Photos.db = null; }; ok(d); }; q.onerror = () => { Photos.db = null; no(q.error); };
     }));
   },
-  async run(mode, fn) {
-    const db = await Photos.open();
-    return new Promise((ok, no) => { const t = db.transaction("p", mode), r = fn(t.objectStore("p")); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); });
+  /* l'iPhone coupe parfois la base quand l'app est restée en arrière-plan : on la rouvre une fois. Mémoire pleine : « abort », sans « error » */
+  async run(mode, fn, again = true) {
+    try {
+      const db = await Photos.open();
+      return await new Promise((ok, no) => { const t = db.transaction("p", mode), r = fn(t.objectStore("p")); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); });
+    } catch (e) { Photos.db = null; if (!again) throw e; return Photos.run(mode, fn, false); }
   },
   get: (id) => Photos.run("readonly", (s) => s.get(id)),
   put: (id, b) => Photos.run("readwrite", (s) => s.put(b, id)),
@@ -82,7 +86,7 @@ const Photos = {
   urls: new Map(),
   async url(id) { if (Photos.urls.has(id)) return Photos.urls.get(id); const b = await Photos.get(id).catch(() => null); if (!b) return ""; const u = URL.createObjectURL(b); Photos.urls.set(id, u); return u; }
 };
-const blobToData = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+const blobToData = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(""); r.readAsDataURL(b); });
 const readText = (f) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "")); r.onerror = () => ok(""); r.readAsText(f); });
 function shrink(file, max = 1280, type = "image/jpeg", q = .78) {
   return new Promise((ok, no) => {
@@ -162,7 +166,8 @@ const Tl = (k, l) => nb(clean((D.TX[l] || D.TX.en)[k] ?? D.TX.en[k]), l), Ul = (
 const O = (i) => { const b = LG.cache.built; return tr((D.OT[LANG] || D.OT.en)[i], b && b.o && b.o[i]); };
 /* questionnaire médical : questions et réponses dans n'importe laquelle des 14 langues complètes */
 const Q = (k, l = LANG) => (D.Q[l] || {})[k] || D.Q.en[k] || k;
-const optT = (o, l = LANG) => { if (l === "fr") return o; const i = D.OPT_FR.indexOf(D.OPT_VAR[o] || o); return i < 0 ? o : (OX[l] || OX.en)[i]; };
+/* en français, le mot de la liste reste la clé ; js/lang/fr.js peut en donner une version plus simple à lire (« En casque » : « Tout autour de la tête ») */
+const optT = (o, l = LANG) => { const i = D.OPT_FR.indexOf(D.OPT_VAR[o] || o); if (l === "fr") return i < 0 || !OX.fr || OX.fr[i] === D.OPT_FR[i] ? o : OX.fr[i]; return i < 0 ? o : (OX[l] || OX.en)[i]; };
 const needsDetail = (o) => /préciser|semaines\)/.test(o);
 const typeName = (t) => { const x = D.TYPES[LANG] || D.TYPES.en; return tr(x[t] || x.other); };
 const numLabel = (n) => n.label === "other" && n.label2 ? n.label2 : n.label === "guide" || n.label === "family" ? tr((D.NUMS[LANG] || D.NUMS.en)[n.label]) : n.label === "hotel" ? typeName("hotel").split(/\s*[/／]\s*/)[0] : typeName("other");
@@ -215,11 +220,16 @@ const Geo = {
   round: (p) => ({ lat: +(+p.lat).toFixed(3), lon: +(+p.lon).toFixed(3) }),
   link: (la, lo) => `https://maps.google.com/?q=${la},${lo}`,
   go: (la, lo) => IOS ? `https://maps.apple.com/?daddr=${la},${lo}` : ANDROID ? `geo:${la},${lo}?q=${la},${lo}` : `https://www.openstreetmap.org/directions?to=${la},${lo}`,
+  /* montrer un lieu : dans l'app de cartes du téléphone, sinon sur OpenStreetMap */
+  view: (la, lo) => IOS ? `https://maps.apple.com/?ll=${la},${lo}&q=${la},${lo}` : ANDROID ? `geo:${la},${lo}?q=${la},${lo}` : `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=17/${la}/${lo}`,
   /* « autour de moi » dans l'app de cartes du téléphone : c'est elle qui cherche, sans limite d'utilisateurs */
   near: (q, p) => { q = encodeURIComponent(q); return ANDROID ? `geo:${p ? p.lat + "," + p.lon : "0,0"}?q=${q}` : IOS || /Mac/.test(navigator.platform) ? `https://maps.apple.com/?q=${q}${p ? `&sll=${p.lat},${p.lon}` : ""}` : `https://www.openstreetmap.org/search?query=${q}`; }
 };
 
-const digits = (n) => String(n || "").replace(/[^+0-9]/g, "");
+/* chiffres arabes, persans, hindis, bengalis, pendjabis, tamouls et pleine chasse → 0-9 */
+const west = (s) => String(s ?? "").replace(/[٠-٩۰-۹०-९০-৯੦-੯௦-௯０-９]/g, (c) => { const n = c.charCodeAt(0); return n - [0xFF10, 0xBE6, 0xA66, 0x9E6, 0x966, 0x6F0, 0x660].find((z) => n >= z); });
+/* « +33 (0)6 12… » : le zéro entre parenthèses ne se compose pas */
+const digits = (n) => west(n).replace(/^(\s*(?:\+|00)[\d\s.-]*)\(0\)/, "$1").replace(/[^+0-9]/g, "");
 /* un SMS en lettres simples tient dans deux fois moins de messages : moins cher, et il passe mieux sur un réseau faible */
 const plain = (s) => String(s).replace(/[\u00a0\u202f\u2066-\u2069]/g, (c) => c < "\u2050" ? " " : "").replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, "...").replace(/[–—]/g, "-").replace(/\s?»/g, '"').replace(/«\s?/g, '"');
 /* un seul message pour tous les contacts : iPhone accepte une liste d'adresses */
@@ -228,7 +238,8 @@ function smsUrl(nums, body) {
   if (IOS) return nums.length > 1 ? `sms:/open?addresses=${nums.join(",")}&body=${b}` : `sms:${nums[0]}&body=${b}`;
   return `sms:${nums.join(",")}?body=${b}`;
 }
-const waUrl = (num, body) => `https://wa.me/${digits(num).replace(/^\+/, "")}?text=${encodeURIComponent(body)}`;
+/* WhatsApp n'ouvre une discussion que sur un numéro international ; avec un numéro du pays, il laisse choisir le contact */
+const waUrl = (num, body) => { const d = digits(num).replace(/^00/, "+"); return `https://wa.me/${d[0] === "+" ? d.slice(1) : ""}?text=${encodeURIComponent(body)}`; };
 function openUrl(u) { if (/^(sms|tel):/.test(u)) { location.href = u; return; } const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); }
 
 /* partager ou enregistrer un fichier avec la feuille de partage de l'iPhone */
@@ -240,20 +251,20 @@ async function giveFile(blob, name) {
     return;
   }
   if (navigator.canShare && navigator.canShare({ files: [file] }) && (IOS || matchMedia("(pointer:coarse)").matches)) {
-    try { await navigator.share({ files: [file] }); return; }
+    try { await navigator.share({ files: [file] }); return true; }
     catch (e) {
-      if (e && e.name === "AbortError") return;
+      if (e && e.name === "AbortError") return false;
       /* le geste a expiré pendant la fabrication du fichier : un bouton le relance */
-      return UI.sheet({ title: name, body: `<button class="btn" data-go>${icon("export")}<span>${esc(O(29))}</span></button>`, ready: (el, close) => { $("[data-go]", el).onclick = () => { navigator.share({ files: [file] }).catch(() => {}); close(); }; } });
+      return new Promise((ok) => { let p = false; UI.sheet({ title: name, body: `<button class="btn" data-go>${icon("export")}<span>${esc(O(29))}</span></button>`, ready: (el, close) => { $("[data-go]", el).onclick = () => { p = navigator.share({ files: [file] }).then(() => true, () => false); close(); }; }, onClose: () => ok(p) }); });
     }
   }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
 }
 async function shareText(title, text, files = []) {
   if (navigator.share && !FRAMED) {
     try { const d = { title, text }; if (files.length && navigator.canShare && navigator.canShare({ files })) d.files = files; await navigator.share(d); return; } catch (e) { if (e && e.name === "AbortError") return; }
   }
-  try { await navigator.clipboard.writeText(text); UI.toast(O(84), "check"); } catch (e) { openUrl("https://wa.me/?text=" + encodeURIComponent(text)); }
+  try { await navigator.clipboard.writeText(text); UI.toast(O(84), "check"); } catch (e) { UI.sheet({ title, body: `<p class="lead" dir="auto" style="-webkit-user-select:text;user-select:text">${esc(text).replace(/\n/g, "<br>")}</p>` }); }
 }
 
 /* ---------- données de l'app ---------- */
@@ -274,21 +285,30 @@ const Store = {
 const zoneCountry = () => { try { return D.TZ[Intl.DateTimeFormat().resolvedOptions().timeZone] || null; } catch (e) { return null; } };
 const country = () => S.get("k2-country", null) || zoneCountry() || "INT";
 /* la langue d'en face : celle choisie, sinon la première langue du pays qui n'est pas la mienne */
-const other = () => { const o = S.get("k2-other-lang", null) || S.get("k2-lost-lang", null); if (o && known(o)) return o; const me = LG.mine(); return words(D.COUNTRY_LANG[country()] || "").concat("en", "fr").find((l) => l && l !== me && l !== LANG); };
+const other = () => { const me = LG.mine(), o = S.get("k2-other-lang", null) || S.get("k2-lost-lang", null); if (o && known(o) && o !== me) return o; return words(D.COUNTRY_LANG[country()] || "").concat("en", "fr").find((l) => l && l !== me); };
 /* pour le questionnaire médical, qui n'existe que dans les langues complètes */
 const otherQ = () => { const o = other(); return full(o) ? o : (D.LG_BUILT[o] || {}).base || "en"; };
 const emNums = () => D.EMERGENCY[country()] || D.EMERGENCY.INT;
 const EMI = { ambulance: "ambulance", police: "shield-star", fire: "fire-truck", allServ: "siren" };
 
+/* une adresse qui ne répond pas ne bloque pas l’écran : on abandonne au bout de ms */
+const net = (u, o = {}, ms = 30000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t)); };
 /* services de carte : la liste est dans services.json, pour pouvoir en changer sans toucher à l'app */
 const Services = {
   v: null,
   async get() {
     if (Services.v) return Services.v;
-    const d = { chercher: "https://nominatim.openstreetmap.org/search", lieux: ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"], actif: true };
-    try { const r = await fetch("services.json", { cache: "no-store" }); if (r.ok) Object.assign(d, await r.json()); } catch (e) {}
+    const d = { chercher: "https://nominatim.openstreetmap.org/search", soins: ["https://ovp.dresel.systems/{zone}/interpreter", "https://overpass.private.coffee/api/interpreter"], actif: true };
+    try { const r = await net("services.json", { cache: "no-store" }, 5000); if (r.ok) Object.assign(d, await r.json()); } catch (e) {}
     return Services.v = d;
-  }
+  },
+  /* un serveur « {zone} » a une base par partie du monde : la plus probable d'abord, puis ses voisines (hors de sa zone, il répond une liste vide) */
+  zones({ lat, lon }) {
+    const z = [["api", 34, 82, -32, 66], ["api-af", -36, 38, -26, 64], ["api-as", -11, 82, 25, 180], ["api-ca", 7, 28, -93, -59], ["api-sa", -57, 14, -93, -32], ["api-na", 14, 84, -180, -50], ["api-oc", -50, 21, 110, 180]].filter(([, a, b, c, d]) => lat >= a && lat <= b && lon >= c && lon <= d).map((x) => x[0]);
+    const un = lat < 34 && lon > -26 ? (lon < (lat > 12.5 ? 34.9 + (29.5 - lat) / 2 : 52) ? "api-af" : "api-as") : lon > -26 && lon < 11.6 && lat < (lon < -1 ? 35.95 : 37.4) ? "api-af" : (lon > 35.6 && lat < 37.2) || lon > 45 ? "api-as" : lon < -26 ? (lat > 28 || (lat > 14 && lon < -86) ? "api-na" : lat > 7 && lon < -59 ? "api-ca" : "api-sa") : "api";
+    return z.sort((a, b) => (b === un) - (a === un));
+  },
+  soins: (s, p) => s.soins.flatMap((u) => u.includes("{zone}") ? Services.zones(p).map((z) => u.replace("{zone}", z)) : [u])
 };
 
 /* ---------- sauvegarde : même format que le site, photos en plus ---------- */
@@ -296,18 +316,26 @@ const Backup = {
   line: () => { const d = S.get("k2-last-backup", null); return d ? T("last") + " " + d : T("lastNo"); },
   async make() {
     const data = {}; S.keys().filter((k) => k !== "k2-last-backup").forEach((k) => { data[k] = S.raw(k); });
-    const photos = {}; try { const a = await Photos.all(); for (const id in a) if (a[id]) photos[id] = await blobToData(a[id]); } catch (e) {}
-    S.set("k2-last-backup", ymd());
-    await giveFile(new Blob([JSON.stringify({ kairos_sauvegarde: 1, date: ymd(), data, photos })], { type: "application/json" }), "kairos-sauvegarde-" + ymd() + ".json");
+    const photos = {}; try { const a = await Photos.all(); for (const id in a) { const d = a[id] && await blobToData(a[id]); if (d) photos[id] = d; } } catch (e) {}
+    /* une photo manque : on le dit */
+    const ph = Store.card.folders.flatMap((f) => f.photos), ok = ph.filter((p) => photos[p.id]).length; if (ok < ph.length) UI.toast(`${ok}/${ph.length} · ${U("photos")}`, "warning", 6000);
+    /* la date n'est écrite que si le fichier est vraiment parti */
+    if (await giveFile(new Blob([JSON.stringify({ kairos_sauvegarde: 1, date: ymd(), data, photos })], { type: "application/json" }), "kairos-sauvegarde-" + ymd() + ".json")) S.set("k2-last-backup", ymd());
   },
   async read(file) { try { const j = JSON.parse(await readText(file)); return j && j.kairos_sauvegarde === 1 && typeof j.data === "object" ? j : null; } catch (e) { return null; } },
+  /* les photos d'abord ; puis tout le reste d'un coup, juste avant de relancer : l'app encore ouverte n'a pas le temps de réécrire ses anciennes données par-dessus */
   async restore(j) {
+    let rate = 0; if (j.photos) for (const [id, d] of Object.entries(j.photos)) { try { const [h, b] = String(d).split(","), s = atob(b); await Photos.put(id, new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0))], { type: (h.match(/data:([^;]+)/) || [])[1] || "image/jpeg" })); } catch (e) { rate++; } }
+    /* mémoire pleine : on le dit, et on peut encore renoncer avant que rien ne soit remplacé */
+    if (rate) { const n = Object.keys(j.photos).length; if (!(await UI.ask({ title: `${n - rate}/${n} · ${U("photos")}`, text: T("restoreTxt"), ok: T("restoreOk"), danger: true }))) return; }
+    /* les photos que cette sauvegarde ne connaît pas s'en vont : sinon elles repartiraient, invisibles, dans la suivante */
+    try { const f = (JSON.parse(j.data["mt-card-v2"] || "{}").folders || []).flatMap((x) => (x.photos || []).map((p) => p.id)); for (const id of await Photos.run("readonly", (s) => s.getAllKeys())) if (!f.includes(id)) await Photos.del(id); } catch (e) {}
     S.keys().filter((k) => k !== "k2-last-backup").forEach(S.del);
     Object.entries(j.data).forEach(([k, v]) => { if (/^(mt-|medical-traveler|k2-)/.test(k)) S.put(k, String(v)); });
-    if (j.photos) for (const [id, d] of Object.entries(j.photos)) { try { const [h, b] = String(d).split(","), s = atob(b); await Photos.put(id, new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0))], { type: (h.match(/data:([^;]+)/) || [])[1] || "image/jpeg" })); } catch (e) {} }
     location.reload();
   },
-  async erase() { S.keys().forEach(S.del); try { await Photos.clear(); } catch (e) {} location.reload(); }
+  /* les voix et les traductions gardées montrent quelles langues on parle : elles partent aussi */
+  async erase() { await Promise.race([Photos.clear().catch(() => {}), wait(4000)]); try { for (const k of ["app-amuddu-voix", "app-amuddu-trad"]) await caches.delete(k); } catch (e) {} S.keys().forEach(S.del); location.reload(); }
 };
 
 /* ---------- rappels dans le Calendrier de l'iPhone ---------- */

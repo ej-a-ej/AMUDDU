@@ -12,8 +12,8 @@ const Duo = {
   size(t, l) { const n = [...t].length * (/^(zh|ja|ko)$/.test(l) ? 1.9 : /^(am|x-tir|ta|ka|x-shi-tfng)$/.test(l) ? 1.18 : 1); return n < 9 ? 3.3 : n < 16 ? 2.6 : n < 28 ? 2.05 : n < 70 ? 1.62 : 1.34; },
   /* x0 : la phrase déjà choisie dans « Parler », donnée dès l'ouverture */
   open(b, x0) {
-    const L = [LG.mine(), other()], tab = [{ k: "cat", i: 0 }, { k: "cat", i: 0 }], ans = [null, null], comp = [null, null]; let cur = { x: 0, by: 0 }, voice = S.get("k2-ff-voice", true), flat = S.get("k2-ff-flat", false), cy = DM[country()] || "USD", board = null;
-    UI.full({ from: b, tone: "#0f4636", cls: "ff", label: U("ffT"), onClose: () => Voice.stop(), body: `<section class="ffh them" data-s="1"></section><section class="ffh me" data-s="0"></section><div class="ffr" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#0f4636"/><circle class="rg" cx="32" cy="32" r="17.500" fill="none" stroke="#f6f4ee" stroke-width="5"/><circle class="dt" cx="32" cy="32" r="5.200" fill="#f2bf40"/></svg></div>`, ready(w, close) {
+    const L = [LG.mine(), other()], tab = [{ k: "cat", i: 0 }, { k: "cat", i: 0 }], ans = [null, null], comp = [null, null]; let cur = { x: 0, by: 0 }, voice = S.get("k2-ff-voice", true), flat = S.get("k2-ff-flat", false), cy = DM[country()] || "USD", board = null, fin = false;
+    UI.full({ from: b, tone: "#0f4636", cls: "ff", label: U("ffT"), onClose: () => { fin = true; Voice.stop(); }, body: `<section class="ffh them" data-s="1"></section><section class="ffh me" data-s="0"></section><div class="ffr" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#0f4636"/><circle class="rg" cx="32" cy="32" r="17.500" fill="none" stroke="#f6f4ee" stroke-width="5"/><circle class="dt" cx="32" cy="32" r="5.200" fill="#f2bf40"/></svg></div>`, ready(w, close) {
       w.dataset.lock = "1"; w.classList.toggle("flat", flat);
       const H = [$(".me", w), $(".them", w)], at = (s, q) => $(q, H[s]);
       /* la touche choisie s'ouvre et dit son nom ; les autres restent des dessins */
@@ -25,7 +25,7 @@ const Duo = {
       /* une longue phrase rapetisse jusqu'à tenir entre la ligne et les touches */
       const fit = (e) => { const m = e.parentNode.clientHeight, c = e.classList, put = (k, on) => c.contains(k) !== on && c.toggle(k, on); let z = +e.dataset.z; if (+e.style.getPropertyValue("--z") !== z) e.style.setProperty("--z", z); put("tight", m < 96); put("gone", m < 34); for (let i = 0; i < 7 && m > 20 && e.offsetHeight > m; i++) e.style.setProperty("--z", z *= .88); return e; };
       const tray = (s, still, first) => {
-        const t = tab[s], l = L[s], z = at(s, ".fft"); let h = "";
+        if (tab[s].k === "cat" && !list(s).length) tab[s] = { k: "cat", i: 0 }; const t = tab[s], l = L[s], z = at(s, ".fft"); let h = ""; z._x = list(s);
         if (t.k === "lang") h = `<div class="ffp ffla" data-scroll role="radiogroup">${langOrder(l).map((x, i) => `<button class="fc ln" role="radio" aria-checked="${x === l}" data-l="${x}" lang="${tagOf(x)}" style="--i:${Math.min(i, 9)}"><span>${esc(nameOf(x))}</span></button>`).join("")}</div>`;
         else if (t.k === "comp" && comp[s] === null) h = `<div class="ffp" data-scroll-x>${PLAN.debuts.map(([ic], i) => Say.d(l).s[i] && Say.d(L[1 - s]).s[i] ? `<button class="fc" data-c="${i}" style="--i:${i}">${icon(ic)}<span>${esc(nb(Say.d(l).s[i], l))}</span></button>` : "").join("")}</div>`;
         else if (t.k === "comp") h = `<div class="ffp" data-scroll-x><button class="fc bk" data-c="" aria-label="${esc(Tl("cancel", l))}">${icon("arrow-left")}</button>${list(s).map((x, i) => `<button class="fc wd" data-x="${i}" style="--i:${Math.min(i, 9)}">${icon(Say.icon(x))}<span>${esc(Say.d(l).w[x.w])}</span></button>`).join("")}</div>`;
@@ -37,7 +37,7 @@ const Duo = {
         first || $$(".ffm>.ffx", H[s]).forEach((e) => { if (e.style.position !== "absolute") fit(e); });
       };
       const bar = (s) => { const l = L[s], pill = `<button class="ffl" data-lang aria-label="${esc(nameOf(l))}">${esc(nameOf(l))}${icon("caret-down")}</button>`; return s ? `<div>${pill}</div><div><button class="round" data-rep aria-label="${esc(Tl("readAloud", l))}">${icon("speaker-high")}</button></div>` : `<div><button class="round" data-close aria-label="${esc(O(9))}">${icon("x")}</button>${pill}</div><div><button class="round" data-flat aria-pressed="${flat}" aria-label="${esc(U("ffFlip"))}">${icon("device-rotate")}</button><button class="round" data-voice aria-pressed="${voice}" aria-label="${esc(U("ffVoice"))}">${icon(voice ? "speaker-high" : "speaker-slash")}</button></div>`; };
-      const word = (s) => { const t = Say.text(cur.x, L[s], !cur.by), e = document.createElement("div"), sent = cur.by === s; e.className = "ffx" + (sent ? " sent" : ""); e.dataset.z = Duo.size(t, L[s]); e.style.setProperty("--z", e.dataset.z); e.innerHTML = `${icon(Say.icon(cur.x))}<b dir="auto">${esc(t)}</b>`; return e; };
+      const word = (s) => { const t = Say.text(cur.x, L[s], !cur.by) || Say.text(cur.x, (D.LG_BUILT[L[s]] || {}).base || "en", !cur.by), e = document.createElement("div"), sent = cur.by === s; e.className = "ffx" + (sent ? " sent" : ""); e.dataset.z = Duo.size(t, L[s]); e.style.setProperty("--z", e.dataset.z); e.innerHTML = `${icon(Say.icon(cur.x))}<b dir="auto">${esc(t)}</b>`; return e; };
       const half = (s, first) => { const h = H[s]; h.lang = tagOf(L[s]); h.dir = dirOf(L[s]); h.innerHTML = `<div class="ffb">${bar(s)}</div><div class="ffm" ${s ? "" : 'aria-live="polite"'}></div><div class="fft"></div>`; tray(s, false, true); const e = word(s); at(s, ".ffm").append(e); first || fit(e); };
       /* la phrase part de la touche, passe la ligne d'horizon et ressort de l'autre côté dans l'autre langue */
       const cross = (s, from) => {
@@ -52,12 +52,12 @@ const Duo = {
         z.animate([{ transform: `translateY(${off(o, rz)}px) scale(.72)` }, { transform: "none" }], { duration: 560, delay: 400, easing: "cubic-bezier(.12,.7,.18,1.04)", fill: "backwards" });
         const d = s ? 1 : -1; $(".dt", w).animate([{ transform: "none" }, { transform: `translateY(${d * 11}px) scale(1.25)`, offset: .45 }, { transform: "none" }], { duration: 760, delay: 170, easing: EASE_IO }); $(".rg", w).animate([{ strokeWidth: "5px" }, { strokeWidth: "9px", offset: .4 }, { strokeWidth: "5px" }], { duration: 620, delay: 240, easing: EASE_IO }); setTimeout(() => haptic(10), 430);
       };
-      const speak = (s, again) => Say.voice(cur.x, L[s], { again, quiet: !again });
+      const speak = (s, again) => fin || Say.voice(cur.x, L[s], { again, quiet: !again, nom: !cur.by });
       const send = (s, x, from) => {
-        const same = typeof x === "object" && typeof cur.x === "object" && cur.by === s && (cur.x.h === undefined) === (x.h === undefined), o = 1 - s; cur = { x, by: s };
-        if (same) { [0, 1].forEach((k) => { const e = word(k); at(k, ".ffm").replaceChildren(e); fit(e); anim($("b", e), [{ transform: "scale(1.07)" }, { transform: "none" }], { duration: 160 }); }); clearTimeout(send.t); send.t = setTimeout(() => voice && speak(o), 900); return; }
-        cross(s, from); if (voice) { clearTimeout(send.t); if (typeof x === "object") send.t = setTimeout(() => speak(o), 900); else speak(o); }
-        const q = Duo.ask(x); if (q === "draw") { ans[o] = "ack"; setTimeout(() => slate(true), 1300); return; }
+        const same = cur.by === s && (x.v !== undefined && cur.x.v !== undefined || x.h !== undefined && cur.x.h !== undefined), o = 1 - s; cur = { x, by: s };
+        if (same) { [0, 1].forEach((k) => { const e = word(k); at(k, ".ffm").replaceChildren(e); fit(e); anim($("b", e), [{ transform: "scale(1.07)" }, { transform: "none" }], { duration: 160 }); }); clearTimeout(send.t); send.t = setTimeout(() => voice && !w.inert && speak(o), 900); return; }
+        cross(s, from); if (voice) { clearTimeout(send.t); if (typeof x === "object") send.t = setTimeout(() => !w.inert && speak(o), 900); else speak(o); }
+        const q = Duo.ask(x); if (q === "draw") { ans[o] = "ack"; setTimeout(() => { if (!fin && cur.x === x && !board) slate(true); }, 1300); return; }
         ans[o] = DS[q] ? q : "yn"; tab[o] = q === "price" || q === "time" ? { k: q } : q === "num" ? { k: "price" } : { k: "ans" }; if (q === "num") cy = ""; else if (q === "price" && !cy) cy = DM[country()] || "USD"; comp[o] = null; if (!s) Say.keep(x); setTimeout(() => { if (cur.x === x) tray(o); }, 460);
       };
       /* l'ardoise : ce que l'un dessine apparaît à l'endroit chez l'autre */
@@ -75,7 +75,7 @@ const Duo = {
         });
       };
       const relang = async (s, l) => { await need(l); L[s] = l; if (s) { S.set("k2-other-lang", l); $$(".t-ff .ffo").forEach((e) => { const o = l; e.textContent = Say.text(0, o); e.lang = tagOf(o); e.dir = dirOf(o); }); langUsed(l); } tab[s] = ans[s] ? { k: "ans" } : { k: "cat", i: 0 }; half(s); const e = at(s, ".ffx"); REDUCED() || anim(e, [{ transform: "scale(.8)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300 }); comp[0] = comp[1] = null; tray(1 - s); if (s) pairChanged(); };
-      half(1, true); half(0, true); $$(".ffm>.ffx", w).forEach(fit); if (x0 !== undefined && x0 !== null) setTimeout(() => w.isConnected && send(0, x0), 380); else if (!REDUCED()) setTimeout(() => w.isConnected && cross(0), 420);
+      half(1, true); half(0, true); $$(".ffm>.ffx", w).forEach(fit); if (x0 !== undefined && x0 !== null) setTimeout(() => !w.inert && send(0, x0), 380); else if (!REDUCED()) setTimeout(() => w.isConnected && cross(0), 420);
       w.addEventListener("click", (e) => {
         const h = e.target.closest(".ffh"); if (!h) return; const s = +h.dataset.s, k = e.target.closest("button"); if (!k) { if (e.target.closest(".ffx")) speak(s, true); return; } const d = k.dataset; if (d.close !== undefined) return; haptic(d.x !== undefined ? 14 : 8);
         if (d.lang !== undefined) { tab[s] = tab[s].k === "lang" ? { k: "cat", i: 0 } : { k: "lang" }; if (board) slate(false); tray(s); }
@@ -83,8 +83,8 @@ const Duo = {
         else if (d.rep !== undefined) speak(s, true);
         else if (d.c !== undefined) { comp[s] = d.c === "" ? null : +d.c; tray(s); }
         else if (d.voice !== undefined) { voice = !voice; S.set("k2-ff-voice", voice); if (!voice) Voice.stop(); k.innerHTML = icon(voice ? "speaker-high" : "speaker-slash"); k.setAttribute("aria-pressed", voice); }
-        else if (d.flat !== undefined) { flat = !flat; S.set("k2-ff-flat", flat); k.setAttribute("aria-pressed", flat); const go = () => { w.classList.toggle("flat", flat); if (board) { slate(false); slate(true); } }; REDUCED() ? go() : (H[1].animate([{ opacity: 1 }, { opacity: 0, scale: .94 }], { duration: 140, fill: "both" }).finished.then((a) => { go(); a.cancel(); H[1].animate([{ opacity: 0, scale: .94 }, { opacity: 1, scale: 1 }], { duration: 260, easing: EASE }); })); }
-        else if (d.x !== undefined) send(s, list(s)[+d.x], k);
+        else if (d.flat !== undefined) { flat = !flat; S.set("k2-ff-flat", flat); k.setAttribute("aria-pressed", flat); const go = () => w.classList.toggle("flat", flat); REDUCED() ? go() : (H[1].animate([{ opacity: 1 }, { opacity: 0, scale: .94 }], { duration: 140, fill: "both" }).finished.then((a) => { go(); a.cancel(); H[1].animate([{ opacity: 0, scale: .94 }, { opacity: 1, scale: 1 }], { duration: 260, easing: EASE }); })); }
+        else if (d.x !== undefined) { const x = at(s, ".fft")._x[+d.x]; if (x !== undefined) send(s, x, k); }
         else if (d.k) { let v = cur.by === s && cur.x.v !== undefined ? cur.x.v : ""; if (d.k === "<") v = v.slice(0, -1); else if (d.k === "." ? v.includes(".") : v.replace(".", "").length > 8 || /\.\d\d/.test(v)) return shake(k); else v = (v === "0" && d.k !== "." ? "" : v || (d.k === "." ? "0" : "")) + d.k; send(s, { v: v.replace(/\.$/, ".") || "0", c: cy }, k); }
         else if (d.u === "time" || d.u === "price") { tab[s] = { k: d.u }; tray(s, true); }
         else if (d.u !== undefined) { const u = [...new Set([DM[country()] || "USD", "EUR", "USD", ""])]; cy = u[(u.indexOf(cy) + 1) % u.length]; k.textContent = unit(cy, L[s]); if (cur.by === s && cur.x.v !== undefined) send(s, { v: cur.x.v, c: cy }); }

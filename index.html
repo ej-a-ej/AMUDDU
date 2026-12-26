@@ -333,9 +333,10 @@ button.danger{background:#fff1f0;color:var(--red);border:1px solid #f0c9c6;borde
   </div>
   <div class="card" style="border:2px solid var(--red)">
     <h2 data-i18n="help.sos">🆘 SOS — Envoyer ma position</h2>
-    <p class="notice" data-i18n="help.sosHint">Appuyez 3 fois sur le gros bouton : il change de couleur à chaque appui, puis au 3ᵉ appui envoie directement votre position par SMS aux numéros SOS.</p>
+    <p class="notice" data-i18n="help.sosHint">Appuyez 3 fois sur SOS : le message est prêt, avec votre position. C’est vous qui l’envoyez.</p>
     <button type="button" id="btnSos" class="full" style="background:var(--red);color:#fff;border:0;border-radius:14px;padding:22px 10px;font-size:26px;font-weight:800;letter-spacing:2px">🆘 SOS</button>
-    <div id="sosStatus" class="notice"></div>
+    <div id="sosStatus" class="notice" role="status"></div>
+    <div id="sosFile"></div>
     <details style="margin-top:8px">
       <summary data-i18n="help.sosNumsTitle">Numéros SOS (à régler une fois)</summary>
       <div id="sosNums" style="margin-top:8px"></div>
@@ -548,7 +549,67 @@ try {
 } catch(e){}
 
 const cardUid = () => Math.random().toString(36).slice(2,9);
-const cardSave = () => { try { localStorage.setItem(MT_CARD_KEY, JSON.stringify(CARD)); } catch(e){} if (cfPret) cfMaj(); };
+/* le jour du téléphone, pas celui de Londres : sinon, autour de minuit, l'appli se trompe de jour */
+function jourLocal(d = new Date()){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+/* enregistrer, et le dire quand ça échoue (téléphone plein). « lire » redonne toujours la valeur la plus récente : on ne réécrit jamais une vieille copie */
+const mtRates = new Map();
+const MT_PLEIN = {
+  fr:["Téléphone plein : ce que vous venez de faire n’est pas enregistré. Libérez de la place, puis réessayez sans fermer AMUDDU.","Réessayer"],
+  en:["Phone full: what you just did is not saved. Free up some space, then try again without closing AMUDDU.","Try again"],
+  es:["Teléfono lleno: lo que acaba de hacer no está guardado. Libere espacio y reintente sin cerrar AMUDDU.","Reintentar"],
+  pt:["Telefone cheio: o que você acabou de fazer não foi salvo. Libere espaço e tente de novo sem fechar o AMUDDU.","Tentar de novo"],
+  de:["Telefon voll: Ihre letzte Änderung ist nicht gespeichert. Schaffen Sie Platz und versuchen Sie es erneut, ohne AMUDDU zu schließen.","Erneut versuchen"],
+  tr:["Telefon dolu: az önce yaptığınız kaydedilmedi. Yer açın, AMUDDU’yu kapatmadan tekrar deneyin.","Tekrar dene"],
+  ar:["الهاتف ممتلئ: لم يُحفظ ما فعلته للتو. أفرغ بعض المساحة ثم أعد المحاولة دون إغلاق AMUDDU.","إعادة المحاولة"],
+  fa:["حافظه گوشی پر است: کاری که الان کردید ذخیره نشد. کمی جا باز کنید و بدون بستن AMUDDU دوباره امتحان کنید.","دوباره"],
+  ur:["فون بھر گیا ہے: جو آپ نے ابھی کیا وہ محفوظ نہیں ہوا۔ جگہ خالی کریں، پھر AMUDDU بند کیے بغیر دوبارہ کوشش کریں۔","دوبارہ کوشش"],
+  ru:["Память телефона заполнена: последнее изменение не сохранено. Освободите место и попробуйте снова, не закрывая AMUDDU.","Повторить"],
+  zh:["手机存储已满：您刚才的操作没有保存。请腾出空间，然后在不关闭 AMUDDU 的情况下重试。","重试"],
+  ja:["端末の空き容量がありません。今の操作は保存されていません。空きを作り、AMUDDU を閉じずにもう一度試してください。","もう一度"],
+  sw:["Simu imejaa: ulichofanya sasa hivi hakijahifadhiwa. Ongeza nafasi, kisha jaribu tena bila kufunga AMUDDU.","Jaribu tena"],
+  am:["ስልኩ ሞልቷል፦ አሁን ያደረጉት አልተቀመጠም። ቦታ ያስለቅቁ፣ ከዚያ AMUDDU ሳይዘጉ እንደገና ይሞክሩ።","እንደገና ሞክር"] };
+function mtBandeau(){
+  let b = document.getElementById("mtPlein");
+  if (!mtRates.size){ if (b) b.remove(); return; }
+  if (!document.body) return;
+  if (!b){ b = document.createElement("div"); b.id = "mtPlein"; b.setAttribute("role", "alert");
+    b.style.cssText = "position:fixed;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:99999;background:#8c1d18;color:#fff;border-radius:14px;padding:14px;font-size:16px;font-weight:700;line-height:1.4;box-shadow:0 6px 24px rgba(0,0,0,.4)";
+    document.body.appendChild(b); }
+  const x = MT_PLEIN[typeof LANG !== "undefined" ? LANG : "en"] || MT_PLEIN.en;
+  b.textContent = "⚠️ " + x[0];
+  const k = document.createElement("button"); k.type = "button"; k.textContent = x[1]; k.style.cssText = "display:block;width:100%;margin-top:10px;border:0;border-radius:10px;padding:12px;font-size:16px;font-weight:800;background:#fff;color:#8c1d18";
+  k.addEventListener("click", ()=>{ [...mtRates].forEach(([c, lire])=>mtEcrire(c, lire)); }); b.appendChild(k);
+}
+function mtEcrire(cle, lire){
+  try { localStorage.setItem(cle, lire()); if (mtRates.delete(cle)) mtBandeau(); return true; }
+  catch(e){ mtRates.set(cle, lire); mtBandeau(); return false; }
+}
+/* un SMS par contact : le téléphone n'en ouvre qu'un à la fois. Le premier s'ouvre seul ; chaque autre contact garde son bouton.
+   « ouvert » ne s'affiche que si l'appli SMS est vraiment passée devant ; envoyé ou non, l'appli ne peut pas le savoir. */
+const SMS_MOTS = { fr:["Appuyez ici","Message ouvert : l’avez-vous envoyé ?"], en:["Press here","Message opened: did you send it?"], es:["Pulse aquí","Mensaje abierto: ¿lo ha enviado?"],
+  pt:["Toque aqui","Mensagem aberta: você enviou?"], de:["Hier drücken","Nachricht geöffnet: Haben Sie sie gesendet?"], tr:["Buraya basın","Mesaj açıldı: gönderdiniz mi?"],
+  ar:["اضغط هنا","فُتحت الرسالة: هل أرسلتها؟"], fa:["اینجا را فشار دهید","پیام باز شد: آن را فرستادید؟"], ur:["یہاں دبائیں","پیغام کھل گیا: کیا آپ نے بھیج دیا؟"],
+  ru:["Нажмите здесь","Сообщение открыто: вы его отправили?"], zh:["按这里","短信已打开：您发送了吗？"], ja:["ここを押す","メッセージを開きました。送信しましたか？"],
+  sw:["Bonyeza hapa","Ujumbe umefunguliwa: je, umeutuma?"], am:["እዚህ ይጫኑ","መልእክቱ ተከፍቷል፦ ልከውታል?"] };
+function smsFile(boite, nums, texte, vus, fait){
+  let noms = {}; try { noms = JSON.parse(localStorage.getItem("k2-sos-names") || "{}"); } catch(e){}
+  const m = SMS_MOTS[LANG] || SMS_MOTS.en; boite.textContent = "";
+  nums.forEach((n, i)=>{
+    const a = document.createElement("a"), b = document.createElement("b"), p = document.createElement("small"); a.className = "sms-file"; a.dataset.i = i;
+    a.href = "sms:" + String(n).replace(/[^+0-9]/g, "") + "?body=" + encodeURIComponent(texte);
+    b.textContent = noms[n] || n; b.dir = noms[n] ? "auto" : "ltr"; a.append(b, p);
+    const peindre = ()=>{ const v = vus.has(i); a.style.cssText = "display:block;text-decoration:none;text-align:center;border-radius:14px;padding:16px 10px;margin:8px 0;font-size:20px;line-height:1.35;border:3px solid " + (v ? "#6b7280;background:transparent;color:var(--ink)" : "#8c1d18;background:#c62828;color:#fff"); p.style.cssText = "display:block;font-size:16px;font-weight:700"; p.textContent = (v ? "✉️ " : "👉 ") + m[v ? 1 : 0]; };
+    peindre();
+    a.addEventListener("click", ()=>{
+      const stop = ()=>{ clearTimeout(t); window.removeEventListener("blur", vu); window.removeEventListener("pagehide", vu); document.removeEventListener("visibilitychange", cache); };
+      const vu = ()=>{ stop(); vus.add(i); peindre(); if (fait) fait(); }, cache = ()=>{ if (document.hidden) vu(); };
+      const t = setTimeout(stop, 5000);
+      window.addEventListener("blur", vu); window.addEventListener("pagehide", vu); document.addEventListener("visibilitychange", cache);
+    });
+    boite.appendChild(a);
+  });
+}
+const cardSave = () => { mtEcrire(MT_CARD_KEY, ()=>JSON.stringify(CARD)); if (cfPret) cfMaj(); };
 let cfPret = false; /* dossiers à code : prêt une fois leur code chargé */
 const cardTypeLabel = (type) => {
   const t = CARD_TYPES[type] || CARD_TYPES.other;
@@ -1501,7 +1562,7 @@ fr:{
  "help.eyebrow":"Accès aux soins","help.title":"Trouver le bon interlocuteur","help.notice":"La géolocalisation est optionnelle et nécessite votre autorisation. Les horaires proviennent d'OpenStreetMap et peuvent être incomplets.",
  "help.locate":"Me localiser","help.pharm":"Pharmacies proches","help.doctor":"Médecins proches","help.hospital":"Hôpitaux / urgences","help.service":"Recherche par ville ou adresse",
  "help.pharm1":"Pharmacie","help.doctor1":"Médecin / centre de santé","help.hospital1":"Hôpital / urgences","help.search":"🔎 Rechercher (près de moi ou ville)","help.emergency":"Numéros d'urgence","help.country":"Pays",
- "help.sos":"🆘 SOS — Envoyer ma position","help.sosHint":"Appuyez 3 fois sur le gros bouton : il change de couleur à chaque appui, puis au 3ᵉ appui envoie directement votre position par SMS aux numéros SOS.","help.sosNumsTitle":"Numéros SOS (à régler une fois)","help.sosAdd":"＋ Ajouter un numéro SOS","help.sosNumPlaceholder":"+33 6 12 34 56 78","help.sosEmpty":"Aucun numéro SOS : ajoutez-en au moins un ci-dessous.","help.sosSending":"⏳ Recherche de la position…","help.sosNoPos":"⚠️ Position indisponible : activez le GPS ou vérifiez la connexion.","help.sosDone":"message(s) préparé(s) dans votre application SMS : envoyez chacun.","help.sosMsg":"🆘 SOS Ma position :",
+ "help.sos":"🆘 SOS — Envoyer ma position","help.sosHint":"Appuyez 3 fois sur SOS : le message est prêt, avec votre position. C’est vous qui l’envoyez.","help.sosNumsTitle":"Numéros SOS (à régler une fois)","help.sosAdd":"＋ Ajouter un numéro SOS","help.sosNumPlaceholder":"+33 6 12 34 56 78","help.sosEmpty":"Aucun numéro SOS : ajoutez-en au moins un ci-dessous.","help.sosSending":"⏳ Recherche de la position…","help.sosNoPos":"⚠️ Position indisponible : activez le GPS ou vérifiez la connexion.","help.sosDone":"Un message par contact. Dans l’application SMS, c’est vous qui appuyez sur Envoyer. Puis revenez ici pour le suivant.","help.sosMsg":"🆘 SOS Ma position :",
  "help.placePlaceholder":"Ex. Saint-Étienne",
  "footer.legal":"AMUDDU n'est pas un dispositif médical. Les contenus doivent être vérifiés et les traductions relues avant toute diffusion.",
  "sec.douleur":"Douleur","sec.fievre":"Fièvre et infection","sec.digestion":"Digestion","sec.respiration":"Respiration","sec.coeur":"Cœur et circulation","sec.neuro":"Neurologie","sec.grossesse":"Grossesse et gynécologie","sec.antecedents":"Antécédents","sec.allergies":"Allergies","sec.medicaments":"Médicaments","sec.mode":"Mode de vie","sec.urgences":"Urgences et sécurité",
@@ -1571,7 +1632,7 @@ en:{
  "help.eyebrow":"Access to care","help.title":"Find the right contact","help.notice":"Geolocation is optional and requires your permission. Opening hours come from OpenStreetMap and may be incomplete.",
  "help.locate":"Locate me","help.pharm":"Nearby pharmacies","help.doctor":"Nearby doctors","help.hospital":"Hospitals / emergency","help.service":"Search by city or address",
  "help.pharm1":"Pharmacy","help.doctor1":"Doctor / health centre","help.hospital1":"Hospital / emergency","help.search":"🔎 Search (near me or typed city)","help.emergency":"Emergency numbers","help.country":"Country",
- "help.sos":"🆘 SOS — Send my location","help.sosHint":"Press the big button 3 times: it changes colour at each press, then on the 3rd press it sends your location straight away by SMS to the SOS numbers.","help.sosNumsTitle":"SOS numbers (set once)","help.sosAdd":"＋ Add an SOS number","help.sosNumPlaceholder":"+33 6 12 34 56 78","help.sosEmpty":"No SOS number: add at least one below.","help.sosSending":"⏳ Getting your location…","help.sosNoPos":"⚠️ Location unavailable: enable GPS or check connection.","help.sosDone":"message(s) prepared in your SMS app: send each one.","help.sosMsg":"🆘 SOS My location:",
+ "help.sos":"🆘 SOS — Send my location","help.sosHint":"Press SOS 3 times: the message is ready, with your position. You are the one who sends it.","help.sosNumsTitle":"SOS numbers (set once)","help.sosAdd":"＋ Add an SOS number","help.sosNumPlaceholder":"+33 6 12 34 56 78","help.sosEmpty":"No SOS number: add at least one below.","help.sosSending":"⏳ Getting your location…","help.sosNoPos":"⚠️ Location unavailable: enable GPS or check connection.","help.sosDone":"One message per contact. In your SMS app, you press Send. Then come back here for the next one.","help.sosMsg":"🆘 SOS My location:",
  "help.placePlaceholder":"E.g. Saint-Étienne",
  "footer.legal":"AMUDDU is not a medical device. Content must be verified and translations proofread before distribution.",
  "sec.douleur":"Pain","sec.fievre":"Fever and infection","sec.digestion":"Digestion","sec.respiration":"Breathing","sec.coeur":"Heart and circulation","sec.neuro":"Neurology","sec.grossesse":"Pregnancy and gynaecology","sec.antecedents":"Medical history","sec.allergies":"Allergies","sec.medicaments":"Medications","sec.mode":"Lifestyle","sec.urgences":"Emergency and safety",
@@ -2349,9 +2410,9 @@ document.getElementById("sosAdd")?.addEventListener("click", ()=>{
   if (!v) return;
   const list = sosNums();
   list.push(v);
-  try { localStorage.setItem("mt-sos-nums", JSON.stringify(list)); } catch(e){}
+  if (!mtEcrire("mt-sos-nums", ()=>JSON.stringify(list))) return; /* le numéro reste dans la case, rien n'est perdu */
   const nm = document.getElementById("sosName");
-  if (nm && nm.value.trim()){ try { const names = JSON.parse(localStorage.getItem("k2-sos-names")||"{}"); names[v] = nm.value.trim(); localStorage.setItem("k2-sos-names", JSON.stringify(names)); } catch(e){} nm.value = ""; }
+  if (nm && nm.value.trim()){ try { const names = JSON.parse(localStorage.getItem("k2-sos-names")||"{}"); names[v] = nm.value.trim(); mtEcrire("k2-sos-names", ()=>JSON.stringify(names)); } catch(e){} nm.value = ""; }
   inp.value = "";
   renderSosNums();
 });
@@ -2360,7 +2421,7 @@ document.getElementById("sosNums")?.addEventListener("click", e=>{
   if (!b) return;
   const list = sosNums();
   list.splice(+b.dataset.sosdel, 1);
-  try { localStorage.setItem("mt-sos-nums", JSON.stringify(list)); } catch(e2){}
+  mtEcrire("mt-sos-nums", ()=>JSON.stringify(list));
   renderSosNums();
 });
 let sosClicks = 0, sosTimer = null;
@@ -2395,15 +2456,10 @@ async function sendSos(){
   });
   const [appel, lieu] = sosTexte().map(window.k2lg || String);
   const txt = pos ? (appel + " " + lieu).trim() + " https://maps.google.com/?q=" + pos.lat.toFixed(5) + "," + pos.lon.toFixed(5) + " (" + pos.lat.toFixed(5) + " " + pos.lon.toFixed(5) + ")" : appel;
-  let opened = 0;
-  for (const n of nums){
-    const a = document.createElement("a");
-    a.href = "sms:" + String(n).replace(/[^+0-9]/g, "") + "?body=" + encodeURIComponent(txt);
-    document.body.appendChild(a); a.click(); a.remove();
-    opened++;
-    await new Promise(r=>setTimeout(r, 900));
-  }
-  status.textContent = (pos ? "" : t("help.sosNoPos") + " ") + "✅ " + opened + " " + t("help.sosDone");
+  const boite = document.getElementById("sosFile");
+  smsFile(boite, nums, txt, new Set());
+  status.textContent = (pos ? "" : t("help.sosNoPos") + " ") + "✉️ " + t("help.sosDone").replace(/^· /, "");
+  boite.querySelector("a").click();
 }
 renderSosNums();
 
@@ -3058,14 +3114,14 @@ try {
 } catch(e){}
 
 const sesc = s => String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-const todayKey = () => new Date().toISOString().slice(0,10);
+const todayKey = () => jourLocal();
 const nowHM = () => String(new Date().getHours()).padStart(2,"0") + ":" + String(new Date().getMinutes()).padStart(2,"0");
 
 /* ---------- SANTÉ : stockage ---------- */
 const SANTE_KEY = "mt-sante-v1";
 let SANTE = {meds:[], rdvs:[], gly:[], pds:[], hab:[], taille:""};
 try { SANTE = Object.assign(SANTE, JSON.parse(localStorage.getItem(SANTE_KEY)||"{}")); } catch(e){}
-function santeSave(){ try { localStorage.setItem(SANTE_KEY, JSON.stringify(SANTE)); } catch(e){} }
+function santeSave(){ mtEcrire(SANTE_KEY, ()=>JSON.stringify(SANTE)); }
 const sUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
 /* ---------- SANTÉ : alarme ---------- */
@@ -3214,7 +3270,7 @@ let ENCAT = [];
 try { ENCAT = JSON.parse(localStorage.getItem(ENCAT_KEY)||"[]"); } catch(e){}
 let ENCAT_NOTES = {};
 try { ENCAT_NOTES = JSON.parse(localStorage.getItem("mt-encart-notes")||"{}"); } catch(e){}
-function encSave(){ try{ localStorage.setItem(ENCAT_KEY, JSON.stringify(ENCAT)); localStorage.setItem("mt-encart-notes", JSON.stringify(ENCAT_NOTES)); }catch(e){} }
+function encSave(){ mtEcrire(ENCAT_KEY, ()=>JSON.stringify(ENCAT)); mtEcrire("mt-encart-notes", ()=>JSON.stringify(ENCAT_NOTES)); }
 const ENC_CATS = {restaurants:{ico:"🍽️"}, loisirs:{ico:"🎡"}, culture:{ico:"🏛️"}, sport:{ico:"⚽"}, conferences:{ico:"🎤"}, destinations:{ico:"✈️"}, offres:{ico:"📣"}};
 
 /* Vue agrandie d'un lieu (plein écran) */
@@ -3570,7 +3626,7 @@ document.getElementById("bookNext")?.addEventListener("click", ()=>{ bookPage = 
 /* --- Bibliothèque locale : livres imprimés en PDF, supprimables --- */
 let bookLib = [];
 try { bookLib = JSON.parse(localStorage.getItem("mt-books-lib")||"[]"); } catch(e){ bookLib = []; }
-function bookLibSave(){ try{ localStorage.setItem("mt-books-lib", JSON.stringify(bookLib)); }catch(e){} }
+function bookLibSave(){ mtEcrire("mt-books-lib", ()=>JSON.stringify(bookLib)); }
 function renderBookLib(){
   const box = document.getElementById("bookLib"); if (!box) return;
   if (!bookLib.length){
@@ -3594,7 +3650,7 @@ document.getElementById("bookPdf")?.addEventListener("click", ()=>{
   setTimeout(()=>{ w.focus(); w.print(); }, 800);
   const d = new Date();
   let date;
-  try { date = d.toLocaleDateString(); } catch(e){ date = d.toISOString().slice(0,10); }
+  try { date = d.toLocaleDateString(); } catch(e){ date = jourLocal(d); }
   bookLib.unshift({ title: b.title, lang: L, date });
   if (bookLib.length > 30) bookLib.length = 30;
   bookLibSave(); renderBookLib();
@@ -3895,6 +3951,7 @@ const KC = (() => {
     ong: { parrains: 3, dureeMaxJours: 1096, profondeur: 2 },
     fondateur: { parrains: 0, dureeMaxJours: 36525, profondeur: 3 } } };
   const jours = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  const jour = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const plusJours = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
   const normRacines = (r) => [].concat(r).filter(Boolean).map((x) => typeof x === 'string' ? { cle: x, type: 'fondateur' } : x);
   async function signaturesValides(liste, objet, signatures, exclure) {
@@ -3911,7 +3968,7 @@ const KC = (() => {
     rc.parrains = (rc.parrains || []).filter((p) => p.cle !== clePubParrain).concat({ cle: clePubParrain, sig });
     return rc;
   }
-  async function verifierRacine(rc, racines, maintenant = new Date().toISOString().slice(0, 10), cleFondateur = null) {
+  async function verifierRacine(rc, racines, maintenant = jour(), cleFondateur = null) {
     const liste = normRacines(racines);
     if (!rc || rc.type !== 'racine' || !rc.racine || !rc.racine.cle) return { ok: false, raison: 'carte racine illisible' };
     const R = rc.racine, regle = REGLES.types[R.type];
@@ -3963,7 +4020,7 @@ const KC = (() => {
     acte.signatures = (acte.signatures || []).filter((p) => p.cle !== clePub).concat({ cle: clePub, sig });
     return acte;
   }
-  async function verifierSuspension(sp, racines, cleFondateur, maintenant = new Date().toISOString().slice(0, 10), derniereLevee = null) {
+  async function verifierSuspension(sp, racines, cleFondateur, maintenant = jour(), derniereLevee = null) {
     const liste = normRacines(racines), X = sp && sp.suspension;
     if (!sp || sp.type !== 'suspension' || !X || !X.cle || !X.du || !X.au) return { ok: false, raison: 'carte de suspension illisible' };
     const cible = liste.find((x) => x.cle === X.cle);
@@ -3991,7 +4048,7 @@ const KC = (() => {
     return { ok: false, raison: `il faut ${besoin} signatures pour lever la suspension de « ${cible.nom} », il y en a ${bons.size}` };
   }
 
-  async function verifier(fichier, racine, maintenant = new Date().toISOString().slice(0, 10)) {
+  async function verifier(fichier, racine, maintenant = jour()) {
     const non = (raison) => ({ statut: 'non_verifiee', raison, emetteur: fichier?.carte?.emetteur || 'inconnu' });
     if (!fichier || fichier.kairos !== 1 || !Array.isArray(fichier.chaine) || !fichier.carte) return non('fichier illisible');
     const ch = fichier.chaine;
@@ -4022,17 +4079,30 @@ const KC = (() => {
   }
 
   // --- emballage pour le QR : JSON compressé, en base64url, précédé de « K1. » ---
-  async function flux(octets, transfo) {
-    const r = new Blob([octets]).stream().pipeThrough(transfo);
-    return new Uint8Array(await new Response(r).arrayBuffer());
+  async function flux(octets, transfo, max = Infinity) {
+    const r = new Blob([octets]).stream().pipeThrough(transfo).getReader(), bouts = []; let n = 0;
+    for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length;
+      if (n > max) { r.cancel().catch(() => {}); throw new Error('carte trop grosse'); } bouts.push(value); }
+    const t = new Uint8Array(n); let i = 0; for (const b of bouts) { t.set(b, i); i += b.length; } return t;
+  }
+  // une carte piégée peut être toute petite et devenir énorme une fois ouverte : on s'arrête avant
+  const MAX_TEXTE = 1000000, MAX_PROFONDEUR = 20, MAX_ELEMENTS = 20000;
+  function lireCarte(txt) {
+    if (txt.length > MAX_TEXTE) throw new Error('carte trop grosse');
+    const f = JSON.parse(txt), pile = [[f, 0]]; let n = 0;
+    while (pile.length) { const [o, p] = pile.pop(); if (!o || typeof o !== 'object') continue;
+      if (p > MAX_PROFONDEUR) throw new Error('carte trop compliquée');
+      for (const v of Object.values(o)) { if (++n > MAX_ELEMENTS) throw new Error('carte trop compliquée'); if (v && typeof v === 'object') pile.push([v, p + 1]); } }
+    return f;
   }
   const emballer = async (f) => 'K1.' + b64u(await flux(enc.encode(JSON.stringify(f)), new CompressionStream('deflate-raw')));
   async function deballer(txt) {
     if (!txt.startsWith('K1.')) throw new Error('pas une carte AMUDDU');
-    return JSON.parse(dec.decode(await flux(unb64u(txt.slice(3)), new DecompressionStream('deflate-raw'))));
+    if (txt.length > MAX_TEXTE) throw new Error('carte trop grosse');
+    return lireCarte(dec.decode(await flux(unb64u(txt.slice(3)), new DecompressionStream('deflate-raw'), MAX_TEXTE)));
   }
 
-  return { nouvellesCles, exporterPrive, importerPrive, delivrerLicence, signerCarte, verifier, emballer, deballer, canon, nouvelleRacine, parrainer, verifierRacine, nouveauRetrait, signerRetrait, verifierRetrait, nouvelleSuspension, nouvelleLevee, signerActe, verifierSuspension, verifierLevee, REGLES };
+  return { nouvellesCles, exporterPrive, importerPrive, delivrerLicence, signerCarte, verifier, emballer, deballer, lireCarte, canon, nouvelleRacine, parrainer, verifierRacine, nouveauRetrait, signerRetrait, verifierRetrait, nouvelleSuspension, nouvelleLevee, signerActe, verifierSuspension, verifierLevee, REGLES };
 })();
 if (typeof module !== 'undefined') module.exports = KC;
 
@@ -4056,8 +4126,8 @@ const L = () => (typeof LANG !== "undefined" ? LANG : "en");
 const FR = () => L() === "fr";
 const E = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const S = { get(k,d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
-            set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const today = () => new Date().toISOString().slice(0,10);
+            set(k,v){ if (/^k2-(usage|open)$/.test(k)){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return true; } return mtEcrire(k, ()=>JSON.stringify(v)); } };
+const today = () => jourLocal();
 
 /* ---------- textes ---------- */
 const NAMES = {
@@ -4527,7 +4597,7 @@ async function addCarteText(txt){
   txt = String(txt || "").trim();
   if (txt.includes("#K1.")) txt = txt.slice(txt.indexOf("#K1.") + 1);
   let f = null;
-  try { f = txt.startsWith("K1.") ? await KC.deballer(txt) : JSON.parse(txt); } catch(e){ f = null; }
+  try { f = txt.startsWith("K1.") ? await KC.deballer(txt) : KC.lireCarte(txt); } catch(e){ f = null; }
   if (f && f.type === "racine"){
     const r = await KC.verifierRacine(f, rootsAll(), today(), KAIROS_RACINE_0);
     if (!r.ok){ alert(T("rootBad") + r.raison); return false; }
@@ -4637,7 +4707,7 @@ function addDialog(){
   const w = document.querySelector(".k2-modal-wrap:last-of-type");
   const msg = (t) => { const m = $("#k2AddMsg", w); if (m) m.textContent = t; };
   $("#k2AddFileBtn", w).addEventListener("click", ()=>$("#k2AddFile", w).click());
-  $("#k2AddFile", w).addEventListener("change", (e)=>{ const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $("#k2AddTxt", w).value = r.result; }; r.readAsText(f); });
+  $("#k2AddFile", w).addEventListener("change", (e)=>{ const f = e.target.files[0]; if (!f) return; if (f.size > 1000000) return msg(T("bad")); const r = new FileReader(); r.onload = () => { $("#k2AddTxt", w).value = r.result; }; r.readAsText(f); });
   w.querySelectorAll("[data-demo]").forEach((b)=>b.addEventListener("click", ()=>{ $("#k2AddTxt", w).value = DEMO_QR[b.dataset.demo]; }));
   $("#k2QrBtn", w).addEventListener("click", ()=>qrStart(w, (txt)=>{ $("#k2AddTxt", w).value = txt; addCarteText(txt).then((r)=>{ if (r){ w._resolveWith(true); alert(r); } else msg(T("bad")); }); }));
   $("#k2QrStop", w).addEventListener("click", ()=>qrStop(w));
@@ -4691,7 +4761,7 @@ function renderEspace(){
       <div class="k2-row"><label>${E(T("parle"))}</label><span style="text-align:end"><b>${E((LG_READY && LG.active() && LG.packs()[LG.active()].name) || (typeof LANG_NAMES!=="undefined" && LANG_NAMES[L()]) || L())}</b><br><small class="notice">${E(T("parleNote"))}</small></span></div>
       <div class="k2-row"><label for="k2MoiOther">${E(T("otherLang"))}</label>${otherSelect("k2MoiOther")}</div></div>
     <div class="k2-box"><h3 class="k2-sosT">${E(T("sosT"))}</h3>${nums.length ? nums.map((n)=>`<div class="k2-row"><b>${E(SOSN()[n]||"")}</b><span>${E(n)}</span></div>`).join("") : `<p class="notice">${E(T("sosNone"))}</p>`}
-      <p class="notice">${E(T("sosNote"))}</p><button type="button" class="secondary" data-k2go="sos">${E(T("sosEdit"))}</button></div>
+      <p class="notice">${E(t("help.sosHint"))}</p><button type="button" class="secondary" data-k2go="sos">${E(T("sosEdit"))}</button></div>
     ${okHtml()}
     <div class="k2-box"><h3>${E(N(2))}</h3>
       <div class="k2-row"><label>${E(T("allergie"))}</label>${inp("allergie")}</div>
@@ -4712,6 +4782,7 @@ function renderEspace(){
       <button type="button" class="secondary" data-k2do="notice">${E(T("reNotice"))}</button><button type="button" class="secondary" data-k2do="disc">${E(T("reDisc"))}</button></div></div>
     ${langBoxHtml()}<div class="k2-box"><h3>🔑 ${E(T("rootsT"))}</h3><p class="notice">${E(T("rootsTxt"))}</p>${rootsKnown().map((r,i)=>`<div class="k2-row"><span>${E(r.nom)} <code dir="ltr" translate="no" style="font-size:13px;white-space:nowrap">${E(r.cle.slice(0, 8))}…${E(r.cle.slice(-8))}</code> <small class="notice">· ${E(T("typeLbl_" + (r.type || "petite")))}${r.provisoire ? " · " + E(T("provisoire")) : ""}</small>${suspAu(r.cle) ? ` <small style="color:#e0a030">⏸ ${E(T("suspendue"))} ${E(suspAu(r.cle))}</small>` : ""}</span>${r.integree ? `<span class="notice">${E(T("builtIn"))}</span>` : `<span class="notice">${E(r.au||"")} <button type="button" class="k2-x" data-delroot="${E(r.cle)}" aria-label="✕ ${E(r.nom)}">✕</button></span>`}</div>`).join("")}</div>
     <div class="k2-box k2-keep"><h3>${E(T("regT"))}</h3><label class="k2-switch"><input type="checkbox" data-k2ong ${ONG()?"checked":""}> <span>${E(T("simpT"))}<br><small class="notice">${E(T("ong"))}</small></span></label><p class="notice">${E(T("ongTxt"))}</p></div>`;
+  okFile();
 }
 BOX.espace.body.addEventListener("input", (e)=>{ const i = e.target.closest("[data-moi]"); if (i){ MOI[i.dataset.moi] = i.value.trim(); S.set("k2-moi", MOI); } });
 BOX.espace.body.addEventListener("change", (e)=>{ const i = e.target.closest("[data-moi]"); if (i){ MOI[i.dataset.moi] = i.value.trim(); S.set("k2-moi", MOI); }
@@ -4956,16 +5027,19 @@ function okHtml(){
   return `<div class="k2-box" id="k2OkBox"><h3 style="color:#4caf50">${E(T("okBtn"))}</h3><p class="notice">${E(T("okTxt"))}</p><p class="notice">✉️ <span>${E(T("okMsg"))}</span></p>
     ${nums.length ? `<div style="font-size:14px;font-weight:700;margin:4px 0">${E(T("okTo"))}</div>` + nums.map((n)=>`<label class="k2-switch" style="font-weight:400"><input type="checkbox" data-okto="${E(n)}" ${sel.includes(n)?"checked":""}> <b>${E(SOSN()[n]||"")}</b> ${E(n)}</label>`).join("") : `<p class="notice">${E(T("okNone"))}</p>`}
     <button type="button" data-oksend style="width:100%;margin-top:8px;border:0;border-radius:14px;padding:16px;font-size:20px;font-weight:800;background:#2e7d32;color:#fff">${E(T("okBtn"))}</button>
-    <p class="notice">${E(last ? T("okLast") + last : T("okNever"))}</p>
+    <div id="k2OkFile"></div>
+    <p class="notice" id="k2OkLast">${E(last ? T("okLast") + last : T("okNever"))}</p>
     <div class="k2-row"><label for="k2OkTime">${E(T("okRemind"))}</label><input id="k2OkTime" type="time" data-oktime value="${E(S.get("k2-ok-time",""))}" style="width:auto"></div>
     <p class="notice" style="margin:0">${S.get("k2-ok-time","") ? "" : E(T("okRemindOff"))}</p></div>`;
 }
-async function okSend(){
+var okEnCours = null; /* les contacts à prévenir et ceux dont le message s'est ouvert ; oublié à la fermeture */
+function okFile(){ const b = $("#k2OkFile"); if (b && okEnCours) smsFile(b, okEnCours.nums, okEnCours.txt, okEnCours.vus, okOuvert); }
+function okOuvert(){ const d = new Date(); S.set("k2-ok-last", d.toLocaleDateString() + " " + String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0")); const p = $("#k2OkLast"); if (p) p.textContent = T("okLast") + S.get("k2-ok-last", ""); }
+function okSend(){
   const nums = okTo(); if (!nums.length){ alert(T("okNone")); return; }
-  const txt = lgx(T("okMsg"));
-  for (const n of nums){ const a = document.createElement("a"); a.href = "sms:" + String(n).replace(/[^+0-9]/g, "") + "?body=" + encodeURIComponent(txt); document.body.appendChild(a); a.click(); a.remove(); await new Promise((r)=>setTimeout(r, 900)); }
-  const d = new Date(); S.set("k2-ok-last", d.toLocaleDateString() + " " + String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"));
-  renderEspace();
+  okEnCours = { nums, txt: lgx(T("okMsg")), vus: new Set() };
+  if (!$("#k2OkFile")?.offsetParent) openPillar("espace", false);
+  okFile(); const b = $("#k2OkFile"); b.scrollIntoView({ block: "center" }); b.querySelector("a").click();
 }
 let okFired = "";
 setInterval(()=>{

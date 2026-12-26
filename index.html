@@ -691,7 +691,7 @@ async function cfApresMettre(f,cle){try{await cfToutesPhotos(f,cle,true)}catch(e
   try{if(JSON.parse(localStorage.getItem('k2-lost-addr')||'null')===f.id)['k2-lost-addr','k2-lost-addrtxt','k2-lost-gps'].forEach(k=>localStorage.removeItem(k))}catch(e){}}
 async function cfApresOuvrir(f,cle){MT_UNLOCK[f.id]=Date.now()+CF_DUREE;try{await cfToutesPhotos(f,cle,true)}catch(e){}}
 async function cfAvantRetirer(f,cle){await cfToutesPhotos(f,cle,false)}
-const cfCarte=f=>`<div class="folder ${f.pin?'pinned':''}" data-id="${f.id}"${folderColorStyle(f)}><div class="cfferme"><b>🔐 ${cardEsc(cfNom(f))}</b><p>${cardEsc(cfT('Dossier fermé avec un code.','Folder locked with a code.'))}</p><div class="folder-actions" style="justify-content:center"><button type="button" class="gps" data-a="cf">${cardEsc(cfT('Ouvrir','Open'))}</button><button type="button" class="del" data-a="cfdel">✕</button></div></div></div>`;
+const cfCarte=f=>`<div class="folder ${f.pin?'pinned':''}" data-id="${cardEsc(f.id)}"${folderColorStyle(f)}><div class="cfferme"><b>🔐 ${cardEsc(cfNom(f))}</b><p>${cardEsc(cfT('Dossier fermé avec un code.','Folder locked with a code.'))}</p><div class="folder-actions" style="justify-content:center"><button type="button" class="gps" data-a="cf">${cardEsc(cfT('Ouvrir','Open'))}</button><button type="button" class="del" data-a="cfdel">✕</button></div></div></div>`;
 /* ================= Dossier à code (facultatif) =================
    Le contenu est chiffré dans l'appareil : PBKDF2-SHA-256 (600 000 tours) puis AES-GCM 256.
    Le code n'est jamais enregistré. Code oublié = contenu perdu.
@@ -1048,10 +1048,11 @@ function cardEsc(v){
 
 const FOLDER_COLORS = ["", "#e5484d", "#e08700", "#2e7d32", "#1976d2", "#8e24aa", "#00838f"];
 let mtColorPick = null; /* dossier dont la palette de couleurs est ouverte */
-/* Repère de couleur aux 4 coins du dossier (plus visible qu'un simple liseré) */
+/* Repère de couleur aux 4 coins du dossier (plus visible qu'un simple liseré). Une couleur ne garde que les signes d'une couleur, même si elle vient d'un vieux fichier */
 function folderColorStyle(f){
-  if (!f.color) return "";
-  return ` style="border:3px solid ${f.color};box-shadow:inset 0 10px 0 ${f.color};padding-top:18px"`;
+  const c = String(f.color || "").replace(/[^#\w(),.% -]/g, "");
+  if (!c) return "";
+  return ` style="border:3px solid ${c};box-shadow:inset 0 10px 0 ${c};padding-top:18px"`;
 }
 
 function renderFolders(){
@@ -1091,11 +1092,11 @@ function renderFolders(){
           <button type="button" class="big wa" data-a="wa" data-i="${i}">🟢 WhatsApp — ${lbl}</button>
         </div>`;
       }).join("");
-      return `<div class="folder simple" data-id="${f.id}"${folderColorStyle(f)}>
+      return `<div class="folder simple" data-id="${cardEsc(f.id)}"${folderColorStyle(f)}>
         <div class="t">${cardEsc(typeLbl)}</div>
         <div class="n">${cardEsc(name)}</div>
         ${f.notes ? `<div class="folder-notes">${cardEsc(f.notes)}</div>` : ""}
-        ${facile && f.photos && f.photos.length ? `<div class="folder-photos">${f.photos.map(p=>`<span class="fph-w"><img class="fph" data-pid="${p.id}" alt="📷"></span>`).join("")}</div>` : ""}
+        ${facile && f.photos && f.photos.length ? `<div class="folder-photos">${f.photos.map(p=>`<span class="fph-w"><img class="fph" data-pid="${cardEsc(p.id)}" alt="📷"></span>`).join("")}</div>` : ""}
         ${nums || (facile ? "" : `<p class="notice">${cardEsc(__o("Aucun numéro enregistré dans ce dossier.","No number saved in this folder.",lang))}</p>`)}
       </div>`;
     }).join("");
@@ -1111,7 +1112,7 @@ function renderFolders(){
   box.innerHTML = hint + sorted.map(f=>{
     if (f.min){
       const minName = f.name || (cardTypeLabel(f.type) + (f.type==="other" && f.custom ? " — " + f.custom : ""));
-      return `<div class="folder min ${f.pin?"pinned":""}" data-id="${f.id}"${folderColorStyle(f)}>
+      return `<div class="folder min ${f.pin?"pinned":""}" data-id="${cardEsc(f.id)}"${folderColorStyle(f)}>
         <div class="folder-top">
           <button type="button" class="min-btn min-head" data-a="min" title="${cardEsc(__o("Déplier le dossier","Expand folder",lang))}">▶<span class="min-name">${cardEsc(minName)}</span>${f.pin?`<span class="min-pin">📌</span>`:""}</button>
         </div>
@@ -1141,7 +1142,7 @@ function renderFolders(){
       </div>`;
     }).join("");
     return `
-    <div class="folder ${f.pin?"pinned":""}" data-id="${f.id}"${folderColorStyle(f)}>
+    <div class="folder ${f.pin?"pinned":""}" data-id="${cardEsc(f.id)}"${folderColorStyle(f)}>
       <div class="folder-top">
         <select data-f="type" ${dis}>${typeOpts}</select>
         <div class="kb-input" style="flex:1">
@@ -1160,7 +1161,7 @@ function renderFolders(){
         <button type="button" class="secondary" data-a="nadd" ${dis}>＋ ${cardEsc(__o("Numéro (guide, hôtel, famille…)","Number (guide, hotel, family…)",lang))}</button>
       </div>
       ${hasPos ? `<div class="folder-pos">${posTxt}</div>` : ""}
-      ${f.photos.length ? `<div class="folder-photos">${f.photos.map(p=>`<span class="fph-w"><img class="fph" data-pid="${p.id}" alt="📷" title="${cardEsc(p.cap||"")}">${p.cap ? `<span class="fph-cap">💬</span>` : ""}<button type="button" class="fph-x" data-a="pdel" data-pid="${p.id}" ${open?"":"disabled"}>✕</button></span>`).join("")}</div>` : ""}
+      ${f.photos.length ? `<div class="folder-photos">${f.photos.map(p=>`<span class="fph-w"><img class="fph" data-pid="${cardEsc(p.id)}" alt="📷" title="${cardEsc(p.cap||"")}">${p.cap ? `<span class="fph-cap">💬</span>` : ""}<button type="button" class="fph-x" data-a="pdel" data-pid="${cardEsc(p.id)}" ${open?"":"disabled"}>✕</button></span>`).join("")}</div>` : ""}
       <div class="folder-actions">
         <button type="button" class="gps" data-a="photo">📷 ${cardEsc(__o("Photo (galerie)","Photo (gallery)",lang))}</button>
         <button type="button" class="gps cam" data-a="photo-cam" title="${cardEsc(__o("Prendre une photo","Take a photo",lang))}">📸</button>
@@ -1414,13 +1415,13 @@ function renderLogoSetting(){
   if (inp && inp.value !== txt) inp.value = txt;
   const prev = document.getElementById("logoPreview");
   if (prev) prev.innerHTML = img
-    ? `<img src="${img}" alt="" style="height:40px;vertical-align:middle"> ✅`
+    ? `<img src="${cardEsc(img)}" alt="" style="height:40px;vertical-align:middle"> ✅`
     : (txt ? `✅ « ${cardEsc(txt)} »` : (typeof LANG !== "undefined" && LANG === "fr" ? "Aucun logo : le PDF sortira sans logo." : "No logo: the PDF will have none."));
 }
 function pdfLogoHtml(){
   let img = null, txt = "";
   try { img = localStorage.getItem("mt-pdf-logo"); txt = localStorage.getItem("mt-pdf-logo-text") || ""; } catch(e){}
-  if (img) return `<div style="margin-bottom:10px"><img src="${img}" alt="" style="height:64px"></div>`;
+  if (img) return `<div style="margin-bottom:10px"><img src="${cardEsc(img)}" alt="" style="height:64px"></div>`;
   if (txt) return `<div style="margin-bottom:10px;font-size:20px;font-weight:800;color:#246b49">${String(txt).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</div>`;
   return "";
 }
@@ -1470,7 +1471,7 @@ async function downloadCartePdf(folders){
     html += `<div class="f"><div class="t">${cardEsc(typeLbl)}</div><div class="n">${cardEsc(name)}</div>`;
     if (f.notes) html += `<div class="notes">${cardEsc(f.notes)}</div>`;
     if (f.lat && f.lon){
-      html += `<div class="pos">📍 <a href="https://www.openstreetmap.org/?mlat=${f.lat}&mlon=${f.lon}">${cardEsc(f.lat)}, ${cardEsc(f.lon)}</a></div>`;
+      html += `<div class="pos">📍 <a href="https://www.openstreetmap.org/?mlat=${cardEsc(f.lat)}&mlon=${cardEsc(f.lon)}">${cardEsc(f.lat)}, ${cardEsc(f.lon)}</a></div>`;
     }
     if (f.photos && f.photos.length){
       let phs = "";
@@ -2270,7 +2271,7 @@ async function findPOI(type, lat, lon, radius){
     const name = (e.tags && (e.tags.name || e.tags["name:en"])) || (__o("(sans nom)","(no name)",LANG));
     const addr = [e.tags && e.tags["addr:housenumber"], e.tags && e.tags["addr:street"], e.tags && e.tags["addr:city"]].filter(Boolean).join(" ");
     const phone = (e.tags && (e.tags.phone || e.tags["contact:phone"] || e.tags["emergency:phone"])) || "";
-    return {name, addr, phone, la, lo};
+    return {name, addr, phone, la: +la, lo: +lo};
   }).filter(x=>x.la);
 }
 function poiDist(lat1,lon1,lat2,lon2){
@@ -2578,7 +2579,7 @@ function renderKb(){
       <strong style="font-size:14px">⌨ ${esc(KB_NAMES[kbLang]||kbLang)}</strong>
       <button type="button" id="kbClose" class="secondary" style="padding:4px 10px;font-size:13px">✕</button>
     </div>
-    <div class="kb-chips">${Object.keys(KB_NAMES).map(k=>`<button type="button" data-kl="${k}" class="${kbLang===k?"on":""}">${esc(KB_NAMES[k])}</button>`).join("")}</div>
+    <div class="kb-chips">${Object.keys(KB_NAMES).map(k=>`<button type="button" data-kl="${esc(k)}" class="${kbLang===k?"on":""}">${esc(KB_NAMES[k])}</button>`).join("")}</div>
     ${kbLang==="sys" ? `<p class="notice" style="margin:8px 0">${__o("Utilisez le clavier de votre téléphone.","Use your phone keyboard.",LANG)}</p>` : `
     <div class="kb-rows">
       <div class="row">${"1234567890".split("").map(k=>`<button type="button" data-k="${k}">${k}</button>`).join("")}</div>
@@ -2919,7 +2920,7 @@ function renderKb(){
       <button type="button" id="kbClose" class="secondary">✕</button></div>
     <div class="kb-label">${esc(kbFieldLabel())}</div>
     <div id="kbPreview" class="kb-preview" dir="auto"></div>
-    <div class="kb-chips">${Object.keys(MTX_NAMES).map(k=>`<button type="button" data-kl="${k}" class="${kbLang===k?"on":""}">${esc(MTX_NAMES[k])}</button>`).join("")}</div>
+    <div class="kb-chips">${Object.keys(MTX_NAMES).map(k=>`<button type="button" data-kl="${esc(k)}" class="${kbLang===k?"on":""}">${esc(MTX_NAMES[k])}</button>`).join("")}</div>
     ${sys ? `<p class="notice" style="margin:6px 0">${__o("Tapez avec le clavier de votre téléphone : le texte s'affiche ci-dessus.","Type with your phone keyboard: the text appears above.",LANG)}</p>` : `
     <div class="kb-rows">
       <div class="row">${"1234567890".split("").map(k=>`<button type="button" data-k="${k}">${k}</button>`).join("")}</div>
@@ -3114,6 +3115,8 @@ try {
 } catch(e){}
 
 const sesc = s => String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+/* la photo d'un lieu : seulement une image rangée dans le téléphone, jamais une adresse ni autre chose */
+const sphoto = s => /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(s) ? s : "";
 const todayKey = () => jourLocal();
 const nowHM = () => String(new Date().getHours()).padStart(2,"0") + ":" + String(new Date().getMinutes()).padStart(2,"0");
 
@@ -3168,7 +3171,7 @@ function renderMeds(){
   box.innerHTML = SANTE.meds.length ? SANTE.meds.map(m=>`
     <div class="card" style="padding:10px;margin:6px 0;display:flex;gap:8px;align-items:center;justify-content:space-between">
       <div><strong>${sesc(m.nom)}</strong><div class="notice">⏰ ${sesc(m.heures)}</div></div>
-      <button type="button" class="mini" data-sa="meddel" data-id="${m.id}" style="max-width:48px;flex:0 0 auto">✕</button>
+      <button type="button" class="mini" data-sa="meddel" data-id="${sesc(m.id)}" style="max-width:48px;flex:0 0 auto">✕</button>
     </div>`).join("") : `<p class="notice">${__o("Aucun médicament enregistré.","No medication yet.",LANG)}</p>`;
 }
 function renderRdvs(){
@@ -3178,7 +3181,7 @@ function renderRdvs(){
     const soon = r.date === todayKey();
     return `<div class="card" style="padding:10px;margin:6px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;${soon?"border-color:var(--red)":""}">
       <div><strong>${sesc(r.label||"—")}</strong><div class="notice">🗓️ ${sesc(r.date)} ${sesc(r.time)}${soon?(__o(" — aujourd'hui !"," — today!",LANG)):""}</div></div>
-      <button type="button" class="mini" data-sa="rdvdel" data-id="${r.id}" style="max-width:48px;flex:0 0 auto">✕</button>
+      <button type="button" class="mini" data-sa="rdvdel" data-id="${sesc(r.id)}" style="max-width:48px;flex:0 0 auto">✕</button>
     </div>`;}).join("") : `<p class="notice">${__o("Aucun rendez-vous.","No appointment yet.",LANG)}</p>`;
 }
 function renderGly(){
@@ -3186,7 +3189,7 @@ function renderGly(){
   const list = SANTE.gly.slice(-8).reverse();
   const avg = SANTE.gly.length ? (SANTE.gly.reduce((s,x)=>s+x.v,0)/SANTE.gly.length) : null;
   box.innerHTML = (avg!==null?`<p class="notice">${__o("Moyenne : ","Average: ",LANG)}<strong>${avg.toFixed(2)}</strong> (${SANTE.gly.length} ${__o("mesures","records",LANG)})</p>`:"")
-    + (list.length ? list.map(x=>`<div class="notice" style="padding:4px 0">🩸 <strong>${x.v}</strong> — ${sesc(x.d)}</div>`).join("") : `<p class="notice">${__o("Aucune mesure.","No record yet.",LANG)}</p>`);
+    + (list.length ? list.map(x=>`<div class="notice" style="padding:4px 0">🩸 <strong>${sesc(x.v)}</strong> — ${sesc(x.d)}</div>`).join("") : `<p class="notice">${__o("Aucune mesure.","No record yet.",LANG)}</p>`);
 }
 function renderPds(){
   const box = document.getElementById("pdsList"); if (!box) return;
@@ -3198,7 +3201,7 @@ function renderPds(){
     const cat = imc<18.5?(__o("maigreur","underweight",LANG)):imc<25?(__o("normal","normal",LANG)):imc<30?(__o("surpoids","overweight",LANG)):(__o("obésité","obesity",LANG));
     imcTxt = `<p class="notice">IMC : <strong>${imc.toFixed(1)}</strong> (${cat})</p>`;
   }
-  box.innerHTML = imcTxt + (SANTE.pds.length ? SANTE.pds.slice(-8).reverse().map(x=>`<div class="notice" style="padding:4px 0">⚖️ <strong>${x.kg} kg</strong> — ${sesc(x.d)}</div>`).join("") : `<p class="notice">${__o("Aucun poids enregistré.","No weight yet.",LANG)}</p>`);
+  box.innerHTML = imcTxt + (SANTE.pds.length ? SANTE.pds.slice(-8).reverse().map(x=>`<div class="notice" style="padding:4px 0">⚖️ <strong>${sesc(x.kg)} kg</strong> — ${sesc(x.d)}</div>`).join("") : `<p class="notice">${__o("Aucun poids enregistré.","No weight yet.",LANG)}</p>`);
 }
 function renderHab(){
   const box = document.getElementById("habList"); if (!box) return;
@@ -3207,9 +3210,9 @@ function renderHab(){
     const done = !!(h.hist||{})[dk];
     const total = Object.keys(h.hist||{}).length;
     return `<div class="card" style="padding:10px;margin:6px 0;display:flex;gap:8px;align-items:center">
-      <button type="button" class="mini ${done?"on":""}" data-sa="habtoggle" data-id="${h.id}" style="max-width:52px;flex:0 0 auto;font-size:18px">${done?"✅":"⬜"}</button>
+      <button type="button" class="mini ${done?"on":""}" data-sa="habtoggle" data-id="${sesc(h.id)}" style="max-width:52px;flex:0 0 auto;font-size:18px">${done?"✅":"⬜"}</button>
       <div style="flex:1"><strong>${sesc(h.nom)}</strong><div class="notice">${total} ${__o("jour(s)","day(s)",LANG)}</div></div>
-      <button type="button" class="mini" data-sa="habdel" data-id="${h.id}" style="max-width:48px;flex:0 0 auto">✕</button>
+      <button type="button" class="mini" data-sa="habdel" data-id="${sesc(h.id)}" style="max-width:48px;flex:0 0 auto">✕</button>
     </div>`;}).join("") : `<p class="notice">${__o("Aucune habitude. Ajoutez : marche, eau, traitement…","No habit yet. Add: walking, water, treatment…",LANG)}</p>`;
 }
 function renderSanteAll(){ renderMeds(); renderRdvs(); renderGly(); renderPds(); renderHab(); }
@@ -3285,14 +3288,14 @@ function encShow(id){
   }
   encOverlay.innerHTML = `<div style="background:var(--card,#fff);color:#17251e;max-width:480px;width:100%;border-radius:18px;padding:18px;max-height:88vh;overflow:auto;position:relative">
     <button type="button" id="encClose" style="position:absolute;top:8px;right:8px;border:1px solid #dce6df;background:#fff;border-radius:99px;width:34px;height:34px;font-size:16px">✕</button>
-    ${x.photo?`<img src="${x.photo}" alt="📷" style="width:100%;border-radius:14px;border:1px solid #dce6df">`:`<div style="font-size:70px;text-align:center;padding:10px 0">${(ENC_CATS[x.cat]||{}).ico||"📍"}</div>`}
+    ${sphoto(x.photo)?`<img src="${sphoto(x.photo)}" alt="📷" style="width:100%;border-radius:14px;border:1px solid #dce6df">`:`<div style="font-size:70px;text-align:center;padding:10px 0">${(ENC_CATS[x.cat]||{}).ico||"📍"}</div>`}
     <h2 style="margin:10px 0 4px;color:#1f6545">${sesc(x.nom)}</h2>
     <p style="color:#66766d;line-height:1.5">${sesc(x.desc||"")}</p>
     ${x.tel?`<p style="margin-top:6px">☎ ${sesc(x.tel)}</p>`:""}
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-      ${x.lat&&x.lon?`<a class="secondary" style="text-decoration:none;padding:10px 14px;border-radius:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}">🧭 ${__o("GPS / plan","Map",LANG)}</a>`:""}
+      ${x.lat&&x.lon?`<a class="secondary" style="text-decoration:none;padding:10px 14px;border-radius:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${sesc(x.lat)},${sesc(x.lon)}">🧭 ${__o("GPS / plan","Map",LANG)}</a>`:""}
       ${x.tel?`<a class="secondary" style="text-decoration:none;padding:10px 14px;border-radius:10px" href="tel:${sesc(x.tel)}">☎ ${__o("Appeler","Call",LANG)}</a>`:""}
-      <button type="button" class="primary" data-enc-share-big="${x.id}" style="flex:1">🔗 ${__o("Partager","Share",LANG)}</button>
+      <button type="button" class="primary" data-enc-share-big="${sesc(x.id)}" style="flex:1">🔗 ${__o("Partager","Share",LANG)}</button>
     </div>
   </div>`;
   encOverlay.style.display = "flex";
@@ -3319,19 +3322,19 @@ function renderEnc(){
   }
   box.innerHTML = items.map(x=>`
     <div class="card" style="padding:12px;margin:8px 0">
-      <div data-encview="${x.id}" title="${__o("Appuyez pour agrandir","Tap to enlarge",LANG)}" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
-        ${x.photo?`<img src="${x.photo}" alt="📷" style="width:72px;height:72px;border-radius:12px;object-fit:cover;border:1px solid var(--line)">`:`<div style="width:72px;height:72px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;font-size:30px;flex:0 0 auto">${(ENC_CATS[x.cat]||{}).ico||"📍"}</div>`}
+      <div data-encview="${sesc(x.id)}" title="${__o("Appuyez pour agrandir","Tap to enlarge",LANG)}" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+        ${sphoto(x.photo)?`<img src="${sphoto(x.photo)}" alt="📷" style="width:72px;height:72px;border-radius:12px;object-fit:cover;border:1px solid var(--line)">`:`<div style="width:72px;height:72px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;font-size:30px;flex:0 0 auto">${(ENC_CATS[x.cat]||{}).ico||"📍"}</div>`}
         <div style="flex:1;min-width:0"><strong>${sesc(x.nom)}</strong><div class="notice">${sesc(x.desc||"")}</div>${x.tel?`<div class="notice">☎ ${sesc(x.tel)}</div>`:""}</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-        ${x.lat&&x.lon?`<a class="secondary" style="text-decoration:none;padding:8px 12px;border-radius:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}">🧭 ${__o("GPS / plan","Map",LANG)}</a>`:""}
+        ${x.lat&&x.lon?`<a class="secondary" style="text-decoration:none;padding:8px 12px;border-radius:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${sesc(x.lat)},${sesc(x.lon)}">🧭 ${__o("GPS / plan","Map",LANG)}</a>`:""}
         ${x.tel?`<a class="secondary" style="text-decoration:none;padding:8px 12px;border-radius:10px" href="tel:${sesc(x.tel)}">☎ ${__o("Appeler","Call",LANG)}</a>`:""}
-        <button type="button" class="secondary" data-enc-share="${x.id}">🔗 ${__o("Partager","Share",LANG)}</button>
-        <button type="button" class="del" data-enc-del="${x.id}" title="${__o("Supprimer / Delete","Delete",LANG)}">✕</button>
+        <button type="button" class="secondary" data-enc-share="${sesc(x.id)}">🔗 ${__o("Partager","Share",LANG)}</button>
+        <button type="button" class="del" data-enc-del="${sesc(x.id)}" title="${__o("Supprimer / Delete","Delete",LANG)}">✕</button>
       </div>
       <div class="kb-input" style="margin-top:8px">
-        <input data-encnote="${x.id}" placeholder="${__o("Mon commentaire (privé)","My private note",LANG)}" value="${sesc(ENCAT_NOTES[x.id]||"")}">
-        <button type="button" class="kb-btn" data-enc-kb="${x.id}" title="⌨">⌨</button>
+        <input data-encnote="${sesc(x.id)}" placeholder="${__o("Mon commentaire (privé)","My private note",LANG)}" value="${sesc(ENCAT_NOTES[x.id]||"")}">
+        <button type="button" class="kb-btn" data-enc-kb="${sesc(x.id)}" title="⌨">⌨</button>
       </div>
     </div>`).join("");
   box.querySelectorAll("[data-enc-share]").forEach(b=>b.addEventListener("click", ()=>encShare(b.dataset.encShare)));
@@ -3415,7 +3418,7 @@ function folderHtml(f){
   ${(f.numbers||[]).filter(n=>n.num).map(n=>`<div class="b">☎ ${sesc(n.label||"")}${n.label2?" "+sesc(n.label2):""} — <a href="tel:${sesc(n.num)}">${sesc(n.num)}</a></div>`).join("")}`;
 }
 function downloadFile(html, name){
-  const blob = new Blob(['<!doctype html><html><head><meta charset="utf-8"><title>'+name+'</title><style>body{font-family:system-ui,sans-serif;max-width:700px;margin:24px auto;padding:0 16px;color:#17251e}h1{color:#1f6545;font-size:22px}h2{font-size:18px;color:#246b49;margin-top:18px}.b{background:#f4f7f4;border:1px solid #dce6df;border-radius:12px;padding:12px;margin:10px 0}.muted{color:#66766d;font-size:13px}</style></head><body><h1>📁 AMUDDU — '+name+'</h1>'+html+'<p class="muted">Export AMUDDU — '+new Date().toLocaleString()+'</p></body></html>'], {type:"text/html"});
+  const blob = new Blob(['<!doctype html><html><head><meta charset="utf-8"><title>'+sesc(name)+'</title><style>body{font-family:system-ui,sans-serif;max-width:700px;margin:24px auto;padding:0 16px;color:#17251e}h1{color:#1f6545;font-size:22px}h2{font-size:18px;color:#246b49;margin-top:18px}.b{background:#f4f7f4;border:1px solid #dce6df;border-radius:12px;padding:12px;margin:10px 0}.muted{color:#66766d;font-size:13px}</style></head><body><h1>📁 AMUDDU — '+sesc(name)+'</h1>'+html+'<p class="muted">Export AMUDDU — '+new Date().toLocaleString()+'</p></body></html>'], {type:"text/html"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "AMUDDU-" + String(name).replace(/[^\w\-]+/g,"_").slice(0,40) + ".html";
@@ -3614,7 +3617,7 @@ function renderBook(){
   bookPage = Math.max(0, Math.min(bookPage, b.pages.length - 1));
   const pgLabel = L === "ar" ? "صفحة " + (bookPage+1) + " / " + b.pages.length : L === "ja" ? (bookPage+1) + " / " + b.pages.length + " ページ" : "Page " + (bookPage+1) + " / " + b.pages.length;
   box.innerHTML = `<h2 style="margin:4px 0 12px">${esc(b.title)}</h2>`
-    + b.pages.map((p,i)=>`<div class="card" style="display:${i===bookPage?"block":"none"}"><p class="book-page" dir="${b.dir}" lang="${L}">${esc(p)}</p></div>`).join("")
+    + b.pages.map((p,i)=>`<div class="card" style="display:${i===bookPage?"block":"none"}"><p class="book-page" dir="${b.dir}" lang="${esc(L)}">${esc(p)}</p></div>`).join("")
     + `<p class="notice" style="text-align:center">${pgLabel}</p>`;
   const note = document.getElementById("bookNote");
   if (note) note.style.display = (b.user || BOOKS[LANG]) ? "none" : "";
@@ -3645,7 +3648,7 @@ document.getElementById("bookPdf")?.addEventListener("click", ()=>{
   const L = b.lang;
   const w = window.open("", "_blank");
   if (!w){ alert(__o("Autorisez les fenêtres pop-up pour générer le PDF.","Allow pop-ups to generate the PDF.",LANG)); return; }
-  w.document.write(`<!DOCTYPE html><html lang="${L}"><head><meta charset="utf-8"><title>${esc(b.title)}</title><style>body{font-family:system-ui,sans-serif;padding:28px;max-width:720px;margin:auto;color:#17251e;line-height:1.65}h1{margin:0 0 6px}p.page{margin:14px 0}.notice{color:#66766d;font-size:12px;margin-top:24px}[dir=rtl]{text-align:right}</style></head><body dir="${b.dir}"><h1 dir="${b.dir}">${esc(b.title)}</h1>` + b.pages.map(p=>`<p class="page" dir="${b.dir}">${esc(p)}</p>`).join("") + `<p class="notice">AMUDDU — ${__o("extrait de démonstration, imprimé localement, hors ligne.","demo extract, printed locally, offline.",LANG)}</p></body></html>`);
+  w.document.write(`<!DOCTYPE html><html lang="${esc(L)}"><head><meta charset="utf-8"><title>${esc(b.title)}</title><style>body{font-family:system-ui,sans-serif;padding:28px;max-width:720px;margin:auto;color:#17251e;line-height:1.65}h1{margin:0 0 6px}p.page{margin:14px 0}.notice{color:#66766d;font-size:12px;margin-top:24px}[dir=rtl]{text-align:right}</style></head><body dir="${b.dir}"><h1 dir="${b.dir}">${esc(b.title)}</h1>` + b.pages.map(p=>`<p class="page" dir="${b.dir}">${esc(p)}</p>`).join("") + `<p class="notice">AMUDDU — ${__o("extrait de démonstration, imprimé localement, hors ligne.","demo extract, printed locally, offline.",LANG)}</p></body></html>`);
   w.document.close();
   setTimeout(()=>{ w.focus(); w.print(); }, 800);
   const d = new Date();
@@ -3954,6 +3957,9 @@ const KC = (() => {
   const jour = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const plusJours = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
   const normRacines = (r) => [].concat(r).filter(Boolean).map((x) => typeof x === 'string' ? { cle: x, type: 'fondateur' } : x);
+  /* une signature ne vaut que pour ce qu'elle signe. Les champs propres aux autres documents sont refusés : sinon la carte d'admission d'une racine, que tout le monde peut lire, servirait aussi à la retirer, à lever sa suspension ou de licence */
+  const JOUR = /^\d{4}-\d{2}-\d{2}$/, INTRUS = { licence: ['type', 'regles', 'motif'], racine: ['role'], retrait: ['nom', 'type', 'regles', 'role', 'du', 'au'], suspension: ['nom', 'type', 'regles', 'role'], levee: ['nom', 'type', 'regles', 'role', 'au'] };
+  const bonActe = (genre, x) => !!x && typeof x === 'object' && !INTRUS[genre].some((k) => k in x) && (!/^(suspension|levee)$/.test(genre) || JOUR.test(x.du));
   async function signaturesValides(liste, objet, signatures, exclure) {
     const cles = new Set(normRacines(liste).map((r) => r.cle)), bons = new Set();
     for (const p of signatures || []) {
@@ -3970,7 +3976,7 @@ const KC = (() => {
   }
   async function verifierRacine(rc, racines, maintenant = jour(), cleFondateur = null) {
     const liste = normRacines(racines);
-    if (!rc || rc.type !== 'racine' || !rc.racine || !rc.racine.cle) return { ok: false, raison: 'carte racine illisible' };
+    if (!rc || rc.type !== 'racine' || !rc.racine || !rc.racine.cle || !bonActe('racine', rc.racine)) return { ok: false, raison: 'carte racine illisible' };
     const R = rc.racine, regle = REGLES.types[R.type];
     if (!regle || R.type === 'fondateur') return { ok: false, raison: 'type de racine inconnu (grande, petite ou ong)' };
     if ((R.regles || 1) > REGLES.v) return { ok: false, raison: 'règles plus récentes que cette version de AMUDDU : mettez AMUDDU à jour' };
@@ -3997,7 +4003,7 @@ const KC = (() => {
   }
   async function verifierRetrait(rt, racines, cleFondateur = null) {
     const liste = normRacines(racines);
-    if (!rt || rt.type !== 'retrait' || !rt.retrait || !rt.retrait.cle) return { ok: false, raison: 'carte de retrait illisible' };
+    if (!rt || rt.type !== 'retrait' || !rt.retrait || !rt.retrait.cle || !bonActe('retrait', rt.retrait)) return { ok: false, raison: 'carte de retrait illisible' };
     const cible = liste.find((x) => x.cle === rt.retrait.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     if (cible.type === 'fondateur') return { ok: false, raison: 'la racine du fondateur ne se retire que par une mise à jour' };
@@ -4022,7 +4028,7 @@ const KC = (() => {
   }
   async function verifierSuspension(sp, racines, cleFondateur, maintenant = jour(), derniereLevee = null) {
     const liste = normRacines(racines), X = sp && sp.suspension;
-    if (!sp || sp.type !== 'suspension' || !X || !X.cle || !X.du || !X.au) return { ok: false, raison: 'carte de suspension illisible' };
+    if (!sp || sp.type !== 'suspension' || !X || !X.cle || !X.du || !X.au || !bonActe('suspension', X)) return { ok: false, raison: 'carte de suspension illisible' };
     const cible = liste.find((x) => x.cle === X.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     if (cible.type === 'fondateur') return { ok: false, raison: 'la racine du fondateur ne se suspend pas' };
@@ -4036,9 +4042,11 @@ const KC = (() => {
       return { ok: false, raison: `les parrains ont levé une suspension le ${derniereLevee} : pas de nouvelle suspension avant le ${plusJours(derniereLevee, LEVEE_PROTEGE + 1)}` };
     return { ok: true, cle: cible.cle, nom: cible.nom, au: X.au };
   }
-  async function verifierLevee(lv, racines, cleFondateur, toutes = null) {
+  /* finSusp : fin de la suspension en cours sur ce téléphone. Une levée plus ancienne qu'elle ne peut pas la concerner */
+  async function verifierLevee(lv, racines, cleFondateur, toutes = null, finSusp = null) {
     const liste = normRacines(racines), X = lv && lv.levee;
-    if (!lv || lv.type !== 'levee' || !X || !X.cle) return { ok: false, raison: 'carte de levée illisible' };
+    if (!lv || lv.type !== 'levee' || !X || !X.cle || !bonActe('levee', X)) return { ok: false, raison: 'carte de levée illisible' };
+    if (JOUR.test(finSusp || '') && X.du < plusJours(finSusp, -SUSP_MAX)) return { ok: false, raison: 'cette levée est plus ancienne que la suspension' };
     const cible = normRacines(toutes || racines).find((x) => x.cle === X.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     const bons = await signaturesValides(liste.concat(cleFondateur ? [cleFondateur] : []), X, lv.signatures, cible.cle);
@@ -4052,7 +4060,7 @@ const KC = (() => {
     const non = (raison) => ({ statut: 'non_verifiee', raison, emetteur: fichier?.carte?.emetteur || 'inconnu' });
     if (!fichier || fichier.kairos !== 1 || !Array.isArray(fichier.chaine) || !fichier.carte) return non('fichier illisible');
     const ch = fichier.chaine;
-    if (ch.length < 1 || ch.length > 3) return non('chaîne de licences anormale');
+    if (ch.length < 1 || ch.length > 3 || !ch.every((l) => bonActe('licence', l))) return non('chaîne de licences anormale');
     const racines = normRacines(racine);
     let cleParent = null, rac = null;
     for (let i = 0; i < ch.length; i++) {
@@ -4567,7 +4575,15 @@ function renderDisc(){
 }
 
 /* ---------- portefeuille de cartes ---------- */
-let CARTES = S.get("k2-cartes", []);
+const carteOk = (c) => !!(c && c.fichier && c.fichier.carte && typeof c.fichier.carte === "object");
+let CARTES = S.get("k2-cartes", []); CARTES = (Array.isArray(CARTES) ? CARTES : []).filter(carteOk);
+/* ce qui est écrit sur une carte vient de l'extérieur : on n'en montre que ce qui est attendu. Une seule carte mal faite bloquait toute la page */
+function carteVue(c){
+  const k = c.fichier.carte, s = (x) => typeof x === "string" || typeof x === "number" ? String(x) : "", l = (x) => Array.isArray(x) ? x : [], o = (x) => x && typeof x === "object" ? x : {};
+  return { id: s(k.id), emetteur: s(k.emetteur), fin: s(k.fin), adresse: s(k.adresse), langue: s(k.langue), consignes: l(k.consignes).map(s).filter(Boolean),
+    encarts: l(k.encarts).map(o).map((x)=>({ cat: s(x.cat), titre: s(x.titre), code: s(x.code) })), mots: l(k.mots).map(o).map((m)=>({ mot: s(m.mot), sens: s(m.sens), langue: s(m.langue) })),
+    livre: k.livre ? { titre: s(o(k.livre).titre), code: s(o(k.livre).code) } : null };
+}
 const CAT = { restaurants:["Restaurants","#a9471f","#e8906d"], loisirs:["Loisirs","#1f7f86","#6fc6cc"], culture:["Culture","#4b57b8","#9aa4f0"],
   sport:["Sport","#8f5e00","#e6b04d"], conferences:["Conférences","#55606e","#aab4c2"], destinations:["Destinations","#2a77ad","#7fbde8"], offres:["Offres","#b3365b","#ec8fac"] };
 const CAT_EN = { restaurants:"Restaurants", loisirs:"Leisure", culture:"Culture", sport:"Sport", conferences:"Talks", destinations:"Destinations", offres:"Offers" };
@@ -4621,14 +4637,14 @@ async function addCarteText(txt){
     return T("rootSuspended") + r.nom + " → " + r.au;
   }
   if (f && f.type === "levee"){
-    const r = await KC.verifierLevee(f, rootsAll(), KAIROS_RACINE_0, rootsKnown());
+    const r = await KC.verifierLevee(f, rootsAll(), KAIROS_RACINE_0, rootsKnown(), S.get("k2-susp", {})[f.levee && f.levee.cle] || null);
     if (!r.ok){ alert(T("leveeBad") + r.raison); return false; }
     const sp = S.get("k2-susp", {}); delete sp[r.cle]; S.set("k2-susp", sp);
     if (!r.parFondateur){ const lv = S.get("k2-levees", {}); lv[r.cle] = r.du || today(); S.set("k2-levees", lv); }
     await refreshCartes();
     return T("rootLifted") + r.nom;
   }
-  if (!f || !f.carte){ alert(T("bad")); return false; }
+  if (!carteOk({ fichier: f }) || typeof f.carte.emetteur !== "string" || !f.carte.emetteur.trim()){ alert(T("bad")); return false; }
   const r = await verifierCarte(f);
   CARTES = CARTES.filter((c)=>!(c.fichier.carte.id === f.carte.id && c.fichier.carte.emetteur === f.carte.emetteur));
   CARTES.push({ fichier: f, statut: r.statut, via: r.via || null, raison: r.raison || "", ajout: today() });
@@ -4637,7 +4653,7 @@ async function addCarteText(txt){
 }
 function removeCarte(i){
   const c = CARTES[i]; if (!c) return;
-  kModal({ title: T("cardQ", c.fichier.carte.emetteur), text: T("cardTxt"), ok: T("del") }).then((ok)=>{
+  kModal({ title: T("cardQ", carteVue(c).emetteur), text: T("cardTxt"), ok: T("del") }).then((ok)=>{
     if (!ok) return; CARTES.splice(i, 1); S.set("k2-cartes", CARTES); renderWallet(); renderPartners(); renderEspace(); renderLost();
   });
 }
@@ -4654,8 +4670,8 @@ function renderWallet(){
   paintWbtn();
   wallet.innerHTML = `<span class="lbl">${E(T("wallet"))}</span><button type="button" class="k2-chip me" data-me>${E(T("me"))}</button>` +
     CARTES.map((c,i)=>{
-      const n = E(c.fichier.carte.emetteur);
-      if (c.statut === "verifiee") return `<span class="k2-chip ok">${n} · ${E(T("verified"))} · ${E(T("until"))} ${E(c.fichier.carte.fin)}<button type="button" class="k2-x" data-del="${i}" aria-label="✕ ${n}">✕</button></span>`;
+      const v = carteVue(c), n = E(v.emetteur);
+      if (c.statut === "verifiee") return `<span class="k2-chip ok">${n} · ${E(T("verified"))} · ${E(T("until"))} ${E(v.fin)}<button type="button" class="k2-x" data-del="${i}" aria-label="✕ ${n}">✕</button></span>`;
       if (c.statut === "exemple") return `<span class="k2-chip ex">${n} · ${E(etatCarte(c))}<button type="button" class="k2-x" data-del="${i}" aria-label="✕ ${n}">✕</button></span>`;
       if (c.statut === "expiree") return `<span class="k2-chip old">${n} · ${E(T("expired"))}<button type="button" class="k2-x" data-del="${i}" aria-label="✕ ${n}">✕</button></span>`;
       return `<span class="k2-chip warn" title="${E(c.raison)}">${n} · ${E(T("unverified"))}<button type="button" class="k2-x" data-del="${i}" aria-label="✕ ${n}">✕</button></span>`;
@@ -4718,7 +4734,20 @@ function addDialog(){
   }, true);
   return p;
 }
-function checkHash(){ if (location.hash.startsWith("#K1.")){ WOPEN = true; addCarteText(location.hash.slice(1)).then(()=>{ try { history.replaceState(null, "", location.pathname + location.search); } catch(e){} if (ONG()) sPage("cons"); else openPillar("evts", false); }); } }
+/* un lien peut venir de n'importe qui : on dit de qui est la carte, et elle n'entre que si la personne le veut. Scanner ou coller un code dans l'appli reste direct */
+let LIEN = false;
+async function checkHash(){
+  if (LIEN || !location.hash.startsWith("#K1.")) return;
+  LIEN = true;
+  try {
+    const txt = location.hash.slice(1); let f = null;
+    try { f = await KC.deballer(txt); } catch(e){}
+    const a = f && (f.retrait || f.suspension || f.levee), qui = f && ((f.carte && f.carte.emetteur) || (f.racine && f.racine.nom) || (a && (rootsKnown().find((r)=>r.cle === a.cle) || {}).nom)) || "", ok = await kModal({ title: T("addT"), text: typeof qui === "string" ? qui.slice(0, 80) : "", ok: T("addOk"), okClass: "k2-btn-ok", neutral: true });
+    try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
+    if (!ok) return;
+    WOPEN = true; await addCarteText(txt); if (ONG()) sPage("cons"); else openPillar("evts", false);
+  } finally { LIEN = false; }
+}
 window.addEventListener("hashchange", checkHash);
 setTimeout(checkHash, 0);
 
@@ -4736,12 +4765,12 @@ function renderPartners(){
   const live = CARTES.filter((c)=>c.statut !== "expiree");
   if (!live.length){ partners.innerHTML = `<p class="notice">${E(T("noCard"))}</p>`; return; }
   partners.innerHTML = live.map((c)=>{
-    const k = c.fichier.carte, ok = c.statut !== "non_verifiee";
-    const items = (k.encarts || []).filter((x)=>x.cat === CUR);
+    const k = carteVue(c), ok = c.statut !== "non_verifiee";
+    const items = k.encarts.filter((x)=>x.cat === CUR);
     return `<div class="k2-partner${ok?"":" warn"}"><div class="band"><span>${E(T("proposed"))} <b>${E(k.emetteur)}</b>${c.via?` · ${E(T("via"))} ${E(c.via)}`:""}</span><span>${E(etatCarte(c))} · ${E(T("until"))} ${E(k.fin)}</span></div><div class="in">` +
       (items.length ? items.map((x)=>`<div style="display:flex;gap:8px;align-items:center"><span class="k2-dot" style="background:${catCol(x.cat)}"></span><span style="flex:1">${E(x.titre)}</span>${x.code?`<span class="code">${E(x.code)}</span>`:""}</div>`).join("") : `<span class="notice">${E(T("nothingCat"))}</span>`) +
-      ((k.consignes||[]).length ? `<div class="notice" style="margin-top:4px"><b>🔒 ${E(T("consignes"))}</b> : ${k.consignes.map(E).join(" · ")}</div>` : "") +
-      ((k.mots||[]).length ? `<div class="notice"><b>${E(T("mots"))}</b> : ${k.mots.map((m)=>`<b>${E(m.mot)}</b> (${E(m.sens)}${m.langue?", "+E(m.langue):""})`).join(" · ")}</div>` : "") +
+      (k.consignes.length ? `<div class="notice" style="margin-top:4px"><b>🔒 ${E(T("consignes"))}</b> : ${k.consignes.map(E).join(" · ")}</div>` : "") +
+      (k.mots.length ? `<div class="notice"><b>${E(T("mots"))}</b> : ${k.mots.map((m)=>`<b>${E(m.mot)}</b> (${E(m.sens)}${m.langue?", "+E(m.langue):""})`).join(" · ")}</div>` : "") +
       `<div>${sayBtns(`data-say-card="${live.indexOf(c)}"`)}</div>` +
       (k.livre ? `<div class="notice"><b>📖 ${E(T("livre"))}</b> : <i>${E(k.livre.titre)}</i>${k.livre.code?` · <span class="code">${E(k.livre.code)}</span>`:""}</div>` : "") +
       `</div></div>`;
@@ -4772,7 +4801,7 @@ function renderEspace(){
   let pb = $("#k2PapWrap"); if (!pb){ pb = document.createElement("div"); pb.id = "k2PapWrap"; dosH.before(pb); }
   pb.innerHTML = papHtml();
   const arch = CARTES.map((c,i)=>[c,i]).filter(([c])=>c.statut === "expiree");
-  eBottom.innerHTML = `<div class="k2-box"><h3>${E(T("archT"))}</h3>${arch.length ? arch.map(([c,i])=>`<div class="k2-row"><span>${E(c.fichier.carte.emetteur)}</span><span class="notice">${E(c.fichier.carte.fin)} <button type="button" class="k2-x" data-delc="${i}" aria-label="✕">✕</button></span></div>`).join("") : `<p class="notice">${E(T("archNone"))}</p>`}</div>
+  eBottom.innerHTML = `<div class="k2-box"><h3>${E(T("archT"))}</h3>${arch.length ? arch.map(([c,i])=>`<div class="k2-row"><span>${E(carteVue(c).emetteur)}</span><span class="notice">${E(carteVue(c).fin)} <button type="button" class="k2-x" data-delc="${i}" aria-label="✕">✕</button></span></div>`).join("") : `<p class="notice">${E(T("archNone"))}</p>`}</div>
     <div class="k2-box"><h3>⛁ ${E(T("dataT"))}</h3><p class="notice">${E(T("dataTxt"))}</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0"><button type="button" class="primary" data-k2do="save">${E(T("save"))}</button>
       <button type="button" class="secondary" data-k2do="restore">${E(T("restore"))}</button><input type="file" id="k2Restore" accept=".json,application/json" style="display:none"></div>
@@ -4811,7 +4840,7 @@ BOX.espace.body.addEventListener("change", (e)=>{ if (e.target.id === "k2Restore
 
 /* ---------- Je suis perdu·e ---------- */
 function lostAddrs(){
-  const fromCards = CARTES.filter((c)=>c.statut !== "expiree" && c.fichier.carte.adresse).map((c)=>({ id: "card:" + c.fichier.carte.id, label: "🎫 " + c.fichier.carte.emetteur + " (" + T("fromCard") + ")", pos: "", text: c.fichier.carte.adresse }));
+  const fromCards = CARTES.filter((c)=>c.statut !== "expiree").map(carteVue).filter((k)=>k.adresse).map((k)=>({ id: "card:" + k.id, label: "🎫 " + k.emetteur + " (" + T("fromCard") + ")", pos: "", text: k.adresse }));
   return fromCards.concat(lostFolders());
 }
 function lostFolders(){
@@ -5010,8 +5039,8 @@ document.addEventListener("click", (e)=>{
   const msg = t.parentElement && t.parentElement.querySelector("[data-saymsg]");
   if (t.hasAttribute("data-hush")) return hush();
   if (t.hasAttribute("data-say-book")){ try { const b = currentBook(); say(lgx(b.pages[bookPage]), b.lang, msg); } catch(err){} return; }
-  if (t.hasAttribute("data-say-card")){ const c = CARTES.filter((x)=>x.statut !== "expiree")[+t.dataset.sayCard]; if (!c) return; const k = c.fichier.carte;
-    const txt = [k.emetteur].concat(ONG() ? [] : (k.encarts||[]).map((x)=>x.titre)).concat(k.consignes||[]).map(lgx).join(". "); say(txt, k.langue || langueDe(txt, L()), msg); return; }
+  if (t.hasAttribute("data-say-card")){ const c = CARTES.filter((x)=>x.statut !== "expiree")[+t.dataset.sayCard]; if (!c) return; const k = carteVue(c);
+    const txt = [k.emetteur].concat(ONG() ? [] : k.encarts.map((x)=>x.titre)).concat(k.consignes).map(lgx).join(". "); say(txt, k.langue || langueDe(txt, L()), msg); return; }
   if (t.hasAttribute("data-say-lost")){ const st = lostState(), H = LOST[st.here] || LOST.en, a = lostAddrObj();
     say([H[0], H[1], H[2][st.what]].map(lgx).join(" ") + (a && a.label ? ". " + a.label : ""), st.here, msg); return; }
   if (t.hasAttribute("data-say-mal")){ const o = OTHER(); say(malLignes(o).map(([q, r])=>lgx(q) + " " + lgx(r)).join(". "), o, msg); return; }
@@ -5112,10 +5141,10 @@ const SPAGES = {
   soins: () => haut(T("careT")),
   bien: () => haut(T("okBtn").replace("💚 ", "")) + (S.get("mt-sos-nums", []).length ? "" : `<button type="button" class="k2-go" data-s="sos" data-regle>${E(T("sosEdit"))}</button>`),
   dossiers: () => haut(T("dossiers")) + `<button type="button" class="secondary full" data-sedit style="margin:0 0 12px">${document.body.classList.contains("k2-edit") ? "✓ OK" : "✏️ " + E(T("edit"))}</button>`,
-  cons: () => haut(T("ongCons")) + vives().map((c, i)=>{ const k = c.fichier.carte;
+  cons: () => haut(T("ongCons")) + vives().map((c, i)=>{ const k = carteVue(c);
     return `<div class="k2-box"><h2 dir="auto">${E(k.emetteur)}</h2><p class="notice">${E(etatCarte(c))} · ${E(T("until"))} ${E(k.fin)}</p>` +
-      ((k.consignes || []).length ? `<ul class="k2-lines">${k.consignes.map((x)=>`<li dir="auto">${E(x)}</li>`).join("")}</ul>` : "") +
-      ((k.mots || []).length ? `<ul class="k2-lines">${k.mots.map((m)=>`<li dir="auto">${E(m.mot)} = ${E(m.sens)}${m.langue ? ` <small class="notice">${E(m.langue)}</small>` : ""}</li>`).join("")}</ul>` : "") +
+      (k.consignes.length ? `<ul class="k2-lines">${k.consignes.map((x)=>`<li dir="auto">${E(x)}</li>`).join("")}</ul>` : "") +
+      (k.mots.length ? `<ul class="k2-lines">${k.mots.map((m)=>`<li dir="auto">${E(m.mot)} = ${E(m.sens)}${m.langue ? ` <small class="notice">${E(m.langue)}</small>` : ""}</li>`).join("")}</ul>` : "") +
       sayBtns(`data-say-card="${i}"`) + `</div>`; }).join(""),
   perdu: () => { const M = LOST[L()] || LOST.en, av = lostAddrs().filter((a)=>a.text || a.pos || (CARD.folders.find((f)=>f.id === a.id) || {}).notes);
     return haut(N(7)) + `<p class="k2-q">${E(T("lostWhat"))}</p><div class="k2-g g3">${M[2].map((x, i)=>`<button type="button" class="k2-b c" data-lost="${i}"><i aria-hidden="true">${LOST_ICO[i]}</i><span>${E(x)}</span></button>`).join("")}</div>
@@ -5248,8 +5277,10 @@ function lgBuiltMap(code){
   ((NAMES[b.base] || [])).forEach((o, i)=>{ if (o && b.n[i]) m[o] = b.n[i]; });
   return m;
 }
+/* le code d'une langue ajoutée : des lettres, des chiffres et des tirets, rien d'autre, même s'il vient d'une sauvegarde */
+const LG_CODE = /^x-[\p{L}\p{M}\p{N}_-]{1,60}$/u, lgBons = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([c, p])=>p && typeof p === "object" && (LANGS.includes(c) || LG_CODE.test(c))));
 const LG = {
-  packs(){ const st = S.get("k2-lg-packs", {}), out = Object.assign({}, st);
+  packs(){ const st = lgBons(S.get("k2-lg-packs", {})), out = Object.assign({}, st);
     Object.entries(LG_BUILT).forEach(([c, b])=>{ out[c] = Object.assign({ map: {} }, st[c] || {}, { name: b.name, base: b.base, dir: b.dir, kb: b.kb === "am" ? ((typeof KB_LAYOUTS !== "undefined" && KB_LAYOUTS.am) || []) : b.kb, perso: true, builtin: true }); });
     return out; },
   save(p){ S.set("k2-lg-packs", p); },
@@ -5405,8 +5436,8 @@ function lgExport(){
 function lgImport(txt){
   let f = null; try { f = JSON.parse(txt); } catch(e){}
   if (!f || f.type !== "langue" || !f.langue || !f.langue.map){ alert(T("bad")); return; }
-  const g = f.langue, all = LG.packs(), code = g.perso ? (String(g.code || "").startsWith("x-") ? g.code : "x-" + g.code) : g.code;
-  if (!g.perso && !LANGS.includes(code)){ alert(T("bad")); return; }
+  const g = f.langue, all = LG.packs(), code = g.perso ? "x-" + String(g.code || "").replace(/^x-/, "") : g.code;
+  if (g.perso ? !LG_CODE.test(code) : !LANGS.includes(code)){ alert(T("bad")); return; }
   all[code] = { name: String(g.name || code).slice(0, 60), base: LANGS.includes(g.base) ? g.base : "en", dir: g.dir === "rtl" ? "rtl" : (g.dir === "ltr" ? "ltr" : ""), kb: Array.isArray(g.kb) ? g.kb.map(String).slice(0, 8) : [], perso: !!g.perso, map: Object.fromEntries(Object.entries(g.map).map(([k, v])=>[String(k), String(v)])), signe: false };
   LG.save(all); lgKeyboards(); lgOptions(); lgApplyAll(); renderEspace();
   alert(T("lgImported") + all[code].name + " · " + T("lgUnsigned"));

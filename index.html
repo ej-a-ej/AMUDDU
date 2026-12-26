@@ -765,15 +765,16 @@ async function cfOuvrir(f,code){
   cfFondre(f,propre(JSON.parse(t)));cfSuivre(f,cle,t);await cfApresOuvrir(f,cle);cfEcrire()}
 async function cfRetirer(f){const o=cfOuverts.get(f.id);if(!o)return;await cfAvantRetirer(f,o.cle);cfLacher(f);delete f.coffre;f.locked!==undefined&&(f.locked=false);cfEcrire()}
 /* fenêtre : note d'explication et champs. Rend {code}, 'oubli', true ou null */
-function cfFenetre({titre,notes=[],champs=0,ok,oubli,refus,sans}){return new Promise(res=>{
+function cfFenetre({titre,notes=[],champs=0,ok,oubli,refus,sans,nom}){return new Promise(res=>{
   const avant=document.activeElement,w=document.createElement('div');w.className='cfw';
   const el=(n,p={},...k)=>{const e=Object.assign(document.createElement(n),p);e.append(...k);return e};
   const err=el('p',{className:'cferr',role:'alert'}),ins=[],b=el('form',{className:'cfb'});b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');b.setAttribute('aria-label',titre);
   b.append(el('h3',{textContent:titre}));if(notes.length)b.append(el('ul',{},...notes.map(n=>el('li',{textContent:n}))));
+  const nm=nom&&el('input',{type:'text',id:'cfn',maxLength:40,autocomplete:'off',dir:'auto',placeholder:cfT('Exemple : Grand test','Example: Big test')});if(nm)b.append(el('label',{htmlFor:'cfn',textContent:cfT('Un petit nom pour ce fichier (facultatif)','A short name for this file (optional)')}),nm,el('small',{className:'cfl',textContent:cfT('Ce nom reste visible : rien de secret.','This name stays visible: nothing secret.')}));
   for(let i=0;i<champs;i++){const x=el('input',{type:'password',id:'cfc'+i,autocomplete:'off',autocapitalize:'none',spellcheck:false});ins.push(x);b.append(el('label',{htmlFor:'cfc'+i,textContent:i?cfT('Encore une fois','Once more'):cfT('Code','Code')}),x)}
   if(champs){const v=el('input',{type:'checkbox',id:'cfv'});v.onchange=()=>ins.forEach(x=>x.type=v.checked?'text':'password');b.append(el('label',{className:'cfl',htmlFor:'cfv'},v,cfT(' Voir le code',' Show the code')))}
   b.append(err);const go=el('button',{type:'submit',className:'cfo',textContent:ok}),non=el('button',{type:'button',textContent:cfT('Annuler','Cancel')}),bar=el('div',{className:'cfr'},go,non);
-  const fin=v=>{removeEventListener('keydown',k,true);w.remove();ins.forEach(x=>x.value='');try{avant&&avant.focus()}catch(e){}res(v)};
+  const fin=v=>{removeEventListener('keydown',k,true);w.remove();ins.forEach(x=>x.value='');if(nm)nom.v=nm.value;try{avant&&avant.focus()}catch(e){}res(v)};
   if(sans)go.after(el('button',{type:'button',textContent:sans,onclick:()=>fin('sans')}));
   if(oubli)bar.append(el('button',{type:'button',textContent:cfT('Code oublié','Forgotten code'),onclick:()=>fin('oubli')}));b.append(bar);
   const k=e=>{if(e.key==='Escape'){e.stopImmediatePropagation();fin(null)}};non.onclick=()=>fin(null);
@@ -810,13 +811,19 @@ const cfOubli=()=>cfFenetre({titre:cfT('Code oublié','Forgotten code'),notes:[c
 /* ---------- code sur la sauvegarde entière (facultatif) ----------
    Rend {code}, {} (sans code) ou null (annulé). */
 async function cfDemander(){
-  if(!cfDispo())return{};let code='';
-  const r=await cfFenetre({titre:cfT('Protéger cette sauvegarde avec un code ?','Protect this backup with a code?'),notes:[
+  if(!cfDispo())return{};let code='';const nom={v:''};
+  const r=await cfFenetre({nom,titre:cfT('Protéger cette sauvegarde avec un code ?','Protect this backup with a code?'),notes:[
     cfT('C’est facultatif. Sans code, toute personne qui trouve ce fichier peut lire les dossiers qui n’ont pas de cadenas.','This is optional. Without a code, anyone who finds this file can read the folders that have no lock.'),
     cfT('Avec un code, le fichier entier est illisible, même les noms des dossiers.','With a code, the whole file is unreadable, even the folder names.'),
     cfT('Code oublié = sauvegarde perdue. Écris-le sur un papier, gardé chez toi.','Forgotten code = lost backup. Write it on paper and keep it at home.')],
     champs:2,ok:cfT('Avec ce code','With this code'),sans:cfT('Sans code','Without a code'),refus:async c=>{code=c}});
-  return r==='sans'?{}:r?{code}:null}
+  return r==='sans'?{nom:nom.v}:r?{code,nom:nom.v}:null}
+/* le nom du fichier : l'appli, le jour et l'heure (ils se rangent tout seuls), puis le petit nom, ou le nombre de dossiers. Protégé : rien de plus que ce que la personne a écrit */
+function cfNomFichier(appli,garde,n){
+  const d=new Date(),z=x=>String(x).padStart(2,'0'),p=String(garde.nom||'').replace(/[\\/:*?"<>|#%&{}\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim().replace(/^\.+|\.+$/g,'');
+  return appli+' '+d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+'h'+z(d.getMinutes())+(p?' - '+p:garde.code||!n?'':' - '+n+cfT(n>1?' dossiers':' dossier',n>1?' folders':' folder'))+(garde.code?' - '+cfT('protégé','protected'):'')}
+/* ce qu'il y a dans une liste de dossiers, en une ligne */
+const cfNoms=l=>{const n=l.map(x=>String(x||'').trim()).filter(Boolean);return n.length?n.slice(0,6).join(', ')+(n.length>6?'… +'+(n.length-6):''):''};
 async function cfProteger(blob,code){
   const sel=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),cle=await cfCle(code,sel,CF_TOURS),clair=await blob.arrayBuffer();
   const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},cle,clair));
@@ -4440,6 +4447,14 @@ document.addEventListener("click", (e)=>{
 const MINE = (k) => /^(mt-|medical-traveler|k2-)/.test(k);
 const miennes = () => { const ks = []; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (MINE(k)) ks.push(k); } return ks; };
 /* « 📷 4/4 » : les photos qui sont vraiment dans le fichier */
+/* les dossiers où il y a quelque chose : les exemples vides de la première ouverture ne comptent pas */
+const pleins = (l) => (Array.isArray(l) ? l : []).filter((f)=>f && typeof f === "object" && (f.coffre || [f.name, f.custom, f.notes, f.lat].some((x)=>String(x ?? "").trim()) || (Array.isArray(f.photos) && f.photos.length) || (Array.isArray(f.numbers) && f.numbers.some((n)=>n && String(n.num ?? "").trim()))));
+/* avant de remplacer : ce qu'il y a dans le fichier, ce qu'il y a ici, et ce qui serait perdu */
+function apercuSauvegarde(dossiers, quand){
+  const nom = (f) => String(f.name || f.custom || cardTypeLabel(f.type)), a = pleins(dossiers), b = pleins(CARD.folders), ids = new Set(a.map((f)=>f.id)), p = b.filter((f)=>!ids.has(f.id));
+  const l = (t, x) => `<li style="margin:6px 0"><b>${E(t)}</b> ${x.length} · ${E(cfNoms(x.map(nom)))}</li>`;
+  return `<ul style="padding-inline-start:1.1em;margin:8px 0">${l(cfT("Dossiers dans le fichier", "Folders in the file") + (quand ? " (" + quand + ")" : "") + " :", a)}${l(cfT("Dossiers dans ce téléphone :", "Folders on this phone:"), b)}${p.length ? `<li style="margin:6px 0"><b>⚠️ ${E(cfT("Pas dans le fichier, donc perdus ici :", "Not in the file, so lost here:"))}</b> ${E(cfNoms(p.map(nom)))}</li>` : ""}</ul>`;
+}
 function lastLine(){ const d = S.get("k2-last-backup", null), n = S.get("k2-last-photos", null); return d ? T("last") + d + (n ? " · 📷 " + n : "") : T("lastNo"); }
 /* Les photos des dossiers sont rangées à part (IndexedDB). Avant le 25/12/2026 elles n'étaient ni dans la sauvegarde, ni effacées avec le reste. */
 const phIds = (folders) => [...new Set((Array.isArray(folders) ? folders : []).flatMap((f)=>(f && Array.isArray(f.photos) ? f.photos : []).map((p)=>p && p.id)).filter((x)=>typeof x === "string" && x))];
@@ -4466,7 +4481,7 @@ async function faireSauvegarde(){
       if (IMAGE.test(d)) bouts.push(new Blob([(n++ ? "," : "") + JSON.stringify(id) + ":" + JSON.stringify(d)])); } } finally { db.close(); }
   } catch(e){}
   bouts.push("}}");
-  const a = document.createElement("a"), clair = new Blob(bouts, { type: "application/json" }), u = URL.createObjectURL(garde.code ? await cfProteger(clair, garde.code) : clair); a.href = u; a.download = "kairos-sauvegarde-" + today() + (garde.code ? "-protegee" : "") + ".json";
+  const a = document.createElement("a"), clair = new Blob(bouts, { type: "application/json" }), u = URL.createObjectURL(garde.code ? await cfProteger(clair, garde.code) : clair); a.href = u; a.download = cfNomFichier("AMUDDU", garde, pleins(CARD.folders).length) + ".json";
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 60000);
   S.set("k2-last-backup", today()); S.set("k2-last-photos", ids.length ? n + "/" + ids.length : ""); return true;
 }
@@ -4495,7 +4510,7 @@ function restoreFile(file){
         if (!estPhoto(j.data["mt-pdf-logo"])) delete j.data["mt-pdf-logo"];
         dossiers = JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders; } } catch(e){ if (e && e.message === "annule") return; j = null; }
     if (!j || !Array.isArray(dossiers)) return non();
-    const ok = await kModal({ title: T("restoreQ"), text: T("restoreTxt") + " (" + (j.date || "?") + ")", ok: T("restoreOk"), backup: true });
+    const ok = await kModal({ title: T("restoreQ"), text: T("restoreTxt"), ok: T("restoreOk"), backup: true, extra: apercuSauvegarde(dossiers, String(j.date || "").slice(0, 10) + (/ \d{2}h\d{2}/.exec(file.name) || [""])[0]) });
     if (!ok) return;
     if (BK) await BK;
     /* 1. les photos d'abord : si le téléphone est plein, on le dit avant de remplacer quoi que ce soit */

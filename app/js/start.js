@@ -8,6 +8,11 @@
   function plus(c) { for (var b in PLUS) if ((" " + PLUS[b] + " ").indexOf(" " + c + " ") >= 0) return b; return ""; }
   function raw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function json(k) { try { return JSON.parse(raw(k)); } catch (e) { return null; } }
+  /* affichée à l'intérieur du site de quelqu'un d'autre : on ne montre qu'un lien. Sinon, on pourrait faire toucher un bouton de l'app sans que la personne le sache */
+  if (self !== top && /\.github\.io$/.test(location.hostname)) {
+    var meme = false; try { meme = top.location.origin === location.origin; } catch (e) {}
+    if (!meme) { h.innerHTML = '<body><p style="font:700 20px/1.4 system-ui,sans-serif;text-align:center;padding:40px 16px"><a style="color:#fff" target="_blank" rel="noopener" href="' + location.pathname.replace(/[^\w\/.-]/g, "") + '">AMUDDU ↗</a></p></body>'; h.style.background = "#1f6545"; window.stop(); return; }
+  }
   if (navigator.standalone === true) h.classList.add("ios-app");
   var t = raw("mt-theme"), l = raw("medical-traveler-language");
   h.dataset.theme = t === "dark" || t === "light" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";

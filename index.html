@@ -8,6 +8,10 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
+<!-- sécurité : la page n'exécute que ses propres scripts, ne parle qu'aux trois services de carte, et refuse les cadres et les boutons « onclick= » venus d'ailleurs.
+     Un nouveau service en ligne s'ajoute dans connect-src. Un bouton se branche avec addEventListener. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems; media-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#141712">
 <title>AMUDDU ⴰⵎⵓⴷⴷⵓ — your companion, in your language</title>
@@ -15,6 +19,13 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f6545'/%3E%3Ccircle cx='32' cy='32' r='21' fill='none' stroke='%23f6f4ee' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f2bf40'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
+/* affichée à l'intérieur du site de quelqu'un d'autre : on ne montre qu'un lien. Sinon, on pourrait faire toucher un bouton d'AMUDDU sans que la personne le sache */
+if (self !== top && /\.github\.io$/.test(location.hostname)){
+  var memeSite = false; try { memeSite = top.location.origin === location.origin; } catch(e){}
+  if (!memeSite){ document.documentElement.innerHTML = '<body><p style="font:700 20px/1.4 system-ui,sans-serif;text-align:center;padding:40px 16px"><a target="_blank" rel="noopener" href="' + location.pathname.replace(/[^\w\/.-]/g, "") + '">AMUDDU ↗</a></p></body>'; window.stop(); throw new Error("AMUDDU : ouvrez la page elle-même"); }
+}
+/* la page n'utilise aucun cadre : s'il en arrive un, il vient d'ailleurs. Il est retiré avant d'avoir pu s'ouvrir */
+new MutationObserver(function(l){ l.forEach(function(m){ m.addedNodes.forEach(function(n){ if (n.nodeType !== 1) return; if (/^(iframe|frame|object|embed)$/i.test(n.nodeName)) n.remove(); else if (n.firstElementChild) n.querySelectorAll("iframe,frame,object,embed").forEach(function(x){ x.remove(); }); }); }); }).observe(document.documentElement, { childList: true, subtree: true });
 try{
   /* Langue à l'ouverture : celle choisie à la main ; sinon celle du téléphone si AMUDDU la parle ; sinon l'anglais.
      Un « en » enregistré sans aucun choix (k2-lg-on absent) vient de l'ancien réglage d'office : on ne le garde pas. */
@@ -659,6 +670,17 @@ async function photosDel(id){
   const db = await photosDb();
   return new Promise((res,rej)=>{ const tx = db.transaction("p","readwrite"); tx.objectStore("p").delete(id); tx.oncomplete = ()=>res(); tx.onerror = ()=>rej(tx.error); });
 }
+/* Un fichier reçu de quelqu'un d'autre (sauvegarde, dossier fermé par un code) : les textes ne bougent pas, mais les champs techniques (numéro interne, couleur, position, mesure, photo, langue)
+   ne gardent que ce qu'ils doivent contenir. Sinon, du code caché dans un de ces champs s'exécuterait ici. */
+const SIGNES = { id: /[^\w.:-]/g, color: /[^#\w(),.% -]/g, lat: /[^\d.,+-]/g, lon: /[^\d.,+-]/g, lang: /[^\w-]/g, base: /[^\w-]/g, dir: /[^\w]/g, cat: /[^\w-]/g, type: /[^\w-]/g }, MESURES = ["v", "kg"];
+const estPhoto = (x) => /^data:image\/[\w.+-]+;base64,[\w+/=]+$/.test(x);
+function propre(v, k){
+  if (v && typeof v === "object"){ Object.keys(v).forEach((c)=>{ v[c] = propre(v[c], Array.isArray(v) ? k : c); }); return v; }
+  if (typeof v !== "string") return v;
+  if (MESURES.includes(k)) return Number(v) || 0;
+  if (k === "photo") return estPhoto(v) ? v : "";
+  return SIGNES[k] instanceof RegExp ? v.replace(SIGNES[k], "") : v;
+}
 const cfT=(fr,en)=>((typeof LANG!=='undefined'?LANG:'en')==='fr'?cfVous(fr):en);
 const cfVous=s=>CF_VOUS[s]||s;
 const CF_VOUS={'Choisis trois ou quatre mots faciles à retenir. Les majuscules ne comptent pas.':'Choisissez trois ou quatre mots faciles à retenir. Les majuscules ne comptent pas.',
@@ -740,7 +762,7 @@ async function cfMettre(f,code){
 async function cfOuvrir(f,code){
   if(!cfValide(f.coffre))throw new Error('abime');
   const cle=await cfCle(code,cfDe64(f.coffre.s),f.coffre.t),t=await cfDecoder(cle,f.coffre);
-  cfFondre(f,JSON.parse(t));cfSuivre(f,cle,t);await cfApresOuvrir(f,cle);cfEcrire()}
+  cfFondre(f,propre(JSON.parse(t)));cfSuivre(f,cle,t);await cfApresOuvrir(f,cle);cfEcrire()}
 async function cfRetirer(f){const o=cfOuverts.get(f.id);if(!o)return;await cfAvantRetirer(f,o.cle);cfLacher(f);delete f.coffre;f.locked!==undefined&&(f.locked=false);cfEcrire()}
 /* fenêtre : note d'explication et champs. Rend {code}, 'oubli', true ou null */
 function cfFenetre({titre,notes=[],champs=0,ok,oubli,refus,sans}){return new Promise(res=>{
@@ -981,8 +1003,9 @@ function viewPhoto(pid){
           + `<button type="button" class="secondary full" id="phSaveCap" style="margin-top:6px">${cardEsc(__o("💾 Enregistrer le commentaire","💾 Save caption",lang))}</button>`
         : (capVal ? `<p class="notice" style="margin-top:8px">💬 ${cardEsc(capVal)}</p>` : ""))
       + `<button type="button" class="secondary full" id="phDl" style="margin-top:6px">${cardEsc(__o("📥 Enregistrer sur le téléphone","📥 Save to phone",lang))}</button>`
-      + `<button type="button" class="secondary full" onclick="document.getElementById('docView').classList.add('hide')" style="margin-top:6px">${__o("Fermer","Close",lang)}</button>`;
+      + `<button type="button" class="secondary full" id="phFerme" style="margin-top:6px">${__o("Fermer","Close",lang)}</button>`;
     v.classList.remove("hide");
+    document.getElementById("phFerme").addEventListener("click", ()=>v.classList.add("hide"));
     const saveBtn = document.getElementById("phSaveCap");
     if (saveBtn) saveBtn.addEventListener("click", ()=>{
       const val = document.getElementById("phCap").value;
@@ -1031,7 +1054,7 @@ function sendPos(folder, n, mode){
   const go = (lat,lon)=>{
     const msg = build(lat,lon);
     if (mode === "sms"){ try { location.href = "sms:" + num + "?body=" + encodeURIComponent(msg); } catch(e){} }
-    else { window.open("https://wa.me/" + num.replace(/^\+/, "") + "?text=" + encodeURIComponent(msg), "_blank"); }
+    else { window.open("https://wa.me/" + num.replace(/^\+/, "") + "?text=" + encodeURIComponent(msg), "_blank", "noopener"); }
   };
   if (navigator.geolocation){
     navigator.geolocation.getCurrentPosition(
@@ -1373,7 +1396,7 @@ async function shareFolder(folder){
     } catch(e){ if (e && e.name === "AbortError") return; }
   }
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-  window.open(url, "_blank");
+  window.open(url, "_blank", "noopener");
 }
 
 /* --- Logo du PDF (image ou texte, changeable à volonté) --- */
@@ -1471,7 +1494,7 @@ async function downloadCartePdf(folders){
     html += `<div class="f"><div class="t">${cardEsc(typeLbl)}</div><div class="n">${cardEsc(name)}</div>`;
     if (f.notes) html += `<div class="notes">${cardEsc(f.notes)}</div>`;
     if (f.lat && f.lon){
-      html += `<div class="pos">📍 <a href="https://www.openstreetmap.org/?mlat=${cardEsc(f.lat)}&mlon=${cardEsc(f.lon)}">${cardEsc(f.lat)}, ${cardEsc(f.lon)}</a></div>`;
+      html += `<div class="pos">📍 <a href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(f.lat)}&mlon=${encodeURIComponent(f.lon)}">${cardEsc(f.lat)}, ${cardEsc(f.lon)}</a></div>`;
     }
     if (f.photos && f.photos.length){
       let phs = "";
@@ -2251,7 +2274,7 @@ async function geocode(q){
 }
 async function findPOI(type, lat, lon, radius){
   const tags = {pharmacy:"amenity=pharmacy", doctor:"amenity=doctors", hospital:"amenity=hospital"};
-  const q = `[out:json][timeout:25];nwr[${tags[type]}](around:${radius||3000},${lat},${lon});out center 30;`;
+  const q = `[out:json][timeout:25];nwr[${tags[type]}](around:${radius||3000},${(+lat).toFixed(3)},${(+lon).toFixed(3)});out center 30;`;
   let d = null;
   /* 4 tentatives : POST puis GET sur 2 miroirs — le GET passe là où des réseaux/proxys bloquent le POST */
   for (const [url, method] of [
@@ -2290,7 +2313,7 @@ function renderPOI(list, lat, lon){
       ${p.phone?`<div class="notice">☎ ${esc(p.phone)}</div>`:""}
       <a class="secondary" style="display:inline-block;margin-top:6px;text-decoration:none;padding:8px 12px;border-radius:10px"
          target="_blank" rel="noopener"
-         href="https://www.openstreetmap.org/directions?from=${lat},${lon}&to=${p.la},${p.lo}">
+         href="https://www.openstreetmap.org/directions?from=${+lat},${+lon}&to=${+p.la},${+p.lo}">
          🧭 ${__o("Itinéraire","Directions",LANG)}</a>
     </div>`;
   }).join("");
@@ -3143,7 +3166,8 @@ function santeBeep(){
 }
 function santeBanner(msg){
   const box = document.getElementById("santeAlert");
-  if (box) box.innerHTML = `<div class="alert" style="font-size:18px">⏰ ${sesc(msg)}<br><button type="button" class="secondary" style="margin-top:8px" onclick="this.closest('.alert').remove()">${__o("Vu / OK","Got it",LANG)}</button></div>`;
+  if (box) box.innerHTML = `<div class="alert" style="font-size:18px">⏰ ${sesc(msg)}<br><button type="button" class="secondary" style="margin-top:8px">${__o("Vu / OK","Got it",LANG)}</button></div>`;
+  box?.querySelector(".alert button").addEventListener("click", (e)=>e.target.closest(".alert").remove());
   try { if (navigator.vibrate) navigator.vibrate([300,150,300,150,300]); } catch(e){}
   santeBeep();
   setTimeout(()=>{ if (box) box.innerHTML = ""; }, 120000);
@@ -3296,8 +3320,8 @@ function encShow(id){
     <p style="color:#66766d;line-height:1.5">${sesc(x.desc||"")}</p>
     ${x.tel?`<p style="margin-top:6px">☎ ${sesc(x.tel)}</p>`:""}
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-      ${x.lat&&x.lon?`<a class="secondary" style="text-decoration:none;padding:10px 14px;border-radius:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${sesc(x.lat)},${sesc(x.lon)}">🧭 ${__o("GPS / plan","Map",LANG)}</a>`:""}
-      ${x.tel?`<a class="secondary" style="text-decoration:none;padding:10px 14px;border-radius:10px" href="tel:${sesc(x.tel)}">☎ ${__o("Appeler","Call",LANG)}</a>`:""}
+      ${x.lat&&x.lon?`<a class="secondary" style="text-decoration:none;padding:10px 14px;border-radius:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.lat)},${encodeURIComponent(x.lon)}">🧭 ${__o("GPS / plan","Map",LANG)}</a>`:""}
+      ${x.tel?`<a class="secondary" style="text-decoration:none;padding:10px 14px;border-radius:10px" href="tel:${sesc(String(x.tel).replace(/[^+0-9]/g,""))}">☎ ${__o("Appeler","Call",LANG)}</a>`:""}
       <button type="button" class="primary" data-enc-share-big="${sesc(x.id)}" style="flex:1">🔗 ${__o("Partager","Share",LANG)}</button>
     </div>
   </div>`;
@@ -3330,8 +3354,8 @@ function renderEnc(){
         <div style="flex:1;min-width:0"><strong>${sesc(x.nom)}</strong><div class="notice">${sesc(x.desc||"")}</div>${x.tel?`<div class="notice">☎ ${sesc(x.tel)}</div>`:""}</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-        ${x.lat&&x.lon?`<a class="secondary" style="text-decoration:none;padding:8px 12px;border-radius:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${sesc(x.lat)},${sesc(x.lon)}">🧭 ${__o("GPS / plan","Map",LANG)}</a>`:""}
-        ${x.tel?`<a class="secondary" style="text-decoration:none;padding:8px 12px;border-radius:10px" href="tel:${sesc(x.tel)}">☎ ${__o("Appeler","Call",LANG)}</a>`:""}
+        ${x.lat&&x.lon?`<a class="secondary" style="text-decoration:none;padding:8px 12px;border-radius:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.lat)},${encodeURIComponent(x.lon)}">🧭 ${__o("GPS / plan","Map",LANG)}</a>`:""}
+        ${x.tel?`<a class="secondary" style="text-decoration:none;padding:8px 12px;border-radius:10px" href="tel:${sesc(String(x.tel).replace(/[^+0-9]/g,""))}">☎ ${__o("Appeler","Call",LANG)}</a>`:""}
         <button type="button" class="secondary" data-enc-share="${sesc(x.id)}">🔗 ${__o("Partager","Share",LANG)}</button>
         <button type="button" class="del" data-enc-del="${sesc(x.id)}" title="${__o("Supprimer / Delete","Delete",LANG)}">✕</button>
       </div>
@@ -3945,6 +3969,7 @@ const KC = (() => {
     return { kairos: 1, chaine, carte: c };
   }
 
+
   // --- vérification hors ligne : la seule chose que AMUDDU connaît d'avance est la clé racine ---
   /* --- RÈGLES v1 : plus une structure a de pouvoir, plus il lui faut de parrains ---
      grande : 5 parrains, 10 ans max, 2 niveaux de sous-licences
@@ -3961,8 +3986,11 @@ const KC = (() => {
   const plusJours = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
   const normRacines = (r) => [].concat(r).filter(Boolean).map((x) => typeof x === 'string' ? { cle: x, type: 'fondateur' } : x);
   /* une signature ne vaut que pour ce qu'elle signe. Les champs propres aux autres documents sont refusés : sinon la carte d'admission d'une racine, que tout le monde peut lire, servirait aussi à la retirer, à lever sa suspension ou de licence */
-  const JOUR = /^\d{4}-\d{2}-\d{2}$/, INTRUS = { licence: ['type', 'regles', 'motif'], racine: ['role'], retrait: ['nom', 'type', 'regles', 'role', 'du', 'au'], suspension: ['nom', 'type', 'regles', 'role'], levee: ['nom', 'type', 'regles', 'role', 'au'] };
-  const bonActe = (genre, x) => !!x && typeof x === 'object' && !INTRUS[genre].some((k) => k in x) && (!/^(suspension|levee)$/.test(genre) || JOUR.test(x.du));
+  const JOUR = /^\d{4}-\d{2}-\d{2}$/, INTRUS = { licence: ['type', 'regles', 'motif', 'emetteur'], racine: ['role'], retrait: ['nom', 'type', 'regles', 'role', 'du', 'au'], suspension: ['nom', 'type', 'regles', 'role'], levee: ['nom', 'type', 'regles', 'role', 'au'] };
+  const estDate = (d) => typeof d === 'string' && JOUR.test(d) && !isNaN(Date.parse(d)), estTexte = (x) => typeof x === 'string' && !!x.trim();
+  const bonActe = (genre, x) => !!x && typeof x === 'object' && !INTRUS[genre].some((k) => k in x) && (!/^(suspension|levee)$/.test(genre) || estDate(x.du));
+  /* une licence dit toujours pour qui, avec quelle clé, quel rôle, et de quand à quand : sans date de fin, elle ne finirait jamais */
+  const estLicence = (l) => bonActe('licence', l) && (l.role === 'mere' || l.role === 'sous') && estTexte(l.nom) && estTexte(l.cle) && estDate(l.du) && estDate(l.au);
   async function signaturesValides(liste, objet, signatures, exclure) {
     const cles = new Set(normRacines(liste).map((r) => r.cle)), bons = new Set();
     for (const p of signatures || []) {
@@ -3982,6 +4010,7 @@ const KC = (() => {
     if (!rc || rc.type !== 'racine' || !rc.racine || !rc.racine.cle || !bonActe('racine', rc.racine)) return { ok: false, raison: 'carte racine illisible' };
     const R = rc.racine, regle = REGLES.types[R.type];
     if (!regle || R.type === 'fondateur') return { ok: false, raison: 'type de racine inconnu (grande, petite ou ong)' };
+    if (!estTexte(R.nom) || !estTexte(R.cle) || !estDate(R.du) || !estDate(R.au)) return { ok: false, raison: 'carte racine illisible' };
     if ((R.regles || 1) > REGLES.v) return { ok: false, raison: 'règles plus récentes que cette version de AMUDDU : mettez AMUDDU à jour' };
     const deja = liste.find((x) => x.cle === R.cle);
     if (deja && !deja.provisoire) return { ok: false, raison: 'cette racine est déjà connue' };
@@ -4004,10 +4033,11 @@ const KC = (() => {
     rt.signatures = (rt.signatures || []).filter((p) => p.cle !== clePub).concat({ cle: clePub, sig });
     return rt;
   }
-  async function verifierRetrait(rt, racines, cleFondateur = null) {
+  async function verifierRetrait(rt, racines, cleFondateur = null, toutes = null) {
     const liste = normRacines(racines);
     if (!rt || rt.type !== 'retrait' || !rt.retrait || !rt.retrait.cle || !bonActe('retrait', rt.retrait)) return { ok: false, raison: 'carte de retrait illisible' };
-    const cible = liste.find((x) => x.cle === rt.retrait.cle);
+    /* « toutes » compte aussi les racines en pause : sinon le retrait décidé pendant une suspension serait refusé, et la racine redeviendrait « vérifiée » à la fin de la pause */
+    const cible = normRacines(toutes || racines).find((x) => x.cle === rt.retrait.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     if (cible.type === 'fondateur') return { ok: false, raison: 'la racine du fondateur ne se retire que par une mise à jour' };
     const bons = await signaturesValides(liste, rt.retrait, rt.signatures, cible.cle);
@@ -4029,9 +4059,9 @@ const KC = (() => {
     acte.signatures = (acte.signatures || []).filter((p) => p.cle !== clePub).concat({ cle: clePub, sig });
     return acte;
   }
-  async function verifierSuspension(sp, racines, cleFondateur, maintenant = jour(), derniereLevee = null) {
+  async function verifierSuspension(sp, racines, cleFondateur, maintenant = jour(), derniereLevee = null, dernierActe = '') {
     const liste = normRacines(racines), X = sp && sp.suspension;
-    if (!sp || sp.type !== 'suspension' || !X || !X.cle || !X.du || !X.au || !bonActe('suspension', X)) return { ok: false, raison: 'carte de suspension illisible' };
+    if (!sp || sp.type !== 'suspension' || !X || !X.cle || !bonActe('suspension', X) || !estDate(X.au)) return { ok: false, raison: 'carte de suspension illisible' };
     const cible = liste.find((x) => x.cle === X.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     if (cible.type === 'fondateur') return { ok: false, raison: 'la racine du fondateur ne se suspend pas' };
@@ -4041,21 +4071,23 @@ const KC = (() => {
     if (jours(X.du, X.au) > SUSP_MAX) return { ok: false, raison: `une suspension dure ${SUSP_MAX} jours au plus` };
     if (X.du > maintenant) return { ok: false, raison: 'suspension pas encore valable' };
     if (X.au < maintenant) return { ok: false, raison: 'suspension déjà terminée' };
+    if (dernierActe && X.du < dernierActe) return { ok: false, raison: 'une décision plus récente est déjà là pour cette organisation' };
     if (derniereLevee && X.du <= plusJours(derniereLevee, LEVEE_PROTEGE) && X.du >= derniereLevee)
       return { ok: false, raison: `les parrains ont levé une suspension le ${derniereLevee} : pas de nouvelle suspension avant le ${plusJours(derniereLevee, LEVEE_PROTEGE + 1)}` };
-    return { ok: true, cle: cible.cle, nom: cible.nom, au: X.au };
+    return { ok: true, cle: cible.cle, nom: cible.nom, du: X.du, au: X.au };
   }
-  /* finSusp : fin de la suspension en cours sur ce téléphone. Une levée plus ancienne qu'elle ne peut pas la concerner */
-  async function verifierLevee(lv, racines, cleFondateur, toutes = null, finSusp = null) {
+  /* finSusp : fin de la suspension en cours sur ce téléphone. dernierActe : date du dernier acte reçu pour cette racine.
+     Une levée plus ancienne que la suspension a déjà servi : elle ne peut pas resservir (celle des parrains protège quand même 90 jours, c'est la règle) */
+  async function verifierLevee(lv, racines, cleFondateur, toutes = null, finSusp = null, dernierActe = '') {
     const liste = normRacines(racines), X = lv && lv.levee;
     if (!lv || lv.type !== 'levee' || !X || !X.cle || !bonActe('levee', X)) return { ok: false, raison: 'carte de levée illisible' };
-    if (JOUR.test(finSusp || '') && X.du < plusJours(finSusp, -SUSP_MAX)) return { ok: false, raison: 'cette levée est plus ancienne que la suspension' };
+    const debut = dernierActe.slice(0, 10) || (estDate(finSusp) ? plusJours(finSusp, -SUSP_MAX) : ''), vieille = { ok: false, raison: 'cette levée est plus ancienne que la suspension' };
     const cible = normRacines(toutes || racines).find((x) => x.cle === X.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     const bons = await signaturesValides(liste.concat(cleFondateur ? [cleFondateur] : []), X, lv.signatures, cible.cle);
-    if (cleFondateur && bons.has(cleFondateur)) return { ok: true, cle: cible.cle, nom: cible.nom, du: X.du, parFondateur: true };
+    if (cleFondateur && bons.has(cleFondateur)) return X.du < debut ? vieille : { ok: true, cle: cible.cle, nom: cible.nom, du: X.du, parFondateur: true };
     const besoin = (REGLES.types[cible.type] || REGLES.types.grande).parrains;
-    if (bons.size >= besoin) return { ok: true, cle: cible.cle, nom: cible.nom, du: X.du };
+    if (bons.size >= besoin) return plusJours(X.du, LEVEE_PROTEGE) < debut ? vieille : { ok: true, cle: cible.cle, nom: cible.nom, du: X.du };
     return { ok: false, raison: `il faut ${besoin} signatures pour lever la suspension de « ${cible.nom} », il y en a ${bons.size}` };
   }
 
@@ -4063,7 +4095,7 @@ const KC = (() => {
     const non = (raison) => ({ statut: 'non_verifiee', raison, emetteur: fichier?.carte?.emetteur || 'inconnu' });
     if (!fichier || fichier.kairos !== 1 || !Array.isArray(fichier.chaine) || !fichier.carte) return non('fichier illisible');
     const ch = fichier.chaine;
-    if (ch.length < 1 || ch.length > 3 || !ch.every((l) => bonActe('licence', l))) return non('chaîne de licences anormale');
+    if (ch.length < 1 || ch.length > 3 || !ch.every(estLicence)) return non('chaîne de licences anormale');
     const racines = normRacines(racine);
     let cleParent = null, rac = null;
     for (let i = 0; i < ch.length; i++) {
@@ -4082,6 +4114,7 @@ const KC = (() => {
       cleParent = l.cle;
     }
     const der = ch[ch.length - 1], c = fichier.carte;
+    if (!estTexte(c.emetteur) || (c.fin !== undefined && !estDate(c.fin))) return non('carte illisible');
     if (!(await verifierSig(der.cle, c))) return non('carte modifiée ou pas signée par son émetteur');
     if (c.emetteur !== der.nom) return non('le nom sur la carte ne correspond pas à la licence');
     if (c.fin > der.au) return non('carte valable plus longtemps que la licence');
@@ -4375,22 +4408,22 @@ async function eraseAll(){
   await Promise.race([phGarder([]).catch(()=>{}), new Promise((r)=>setTimeout(r, 4000))]);
   miennes().forEach((k)=>localStorage.removeItem(k)); location.reload();
 }
-/* Un fichier reçu de quelqu'un d'autre : les textes ne bougent pas, mais les champs techniques (numéro interne, couleur, position, logo) ne gardent que leurs signes normaux. Sinon, du code caché dans le fichier s'exécutait dans la page. */
-const SIGNES = { id: /[^\w.:-]/g, color: /[^#\w(),.% ]/g, lat: /[^\d.,+-]/g, lon: /[^\d.,+-]/g };
-function propre(v, k){
-  if (v && typeof v === "object"){ Object.keys(v).forEach((c)=>{ v[c] = propre(v[c], Array.isArray(v) ? k : c); }); return v; }
-  return typeof v === "string" && SIGNES[k] instanceof RegExp ? v.replace(SIGNES[k], "") : v;
+/* propre() : voir plus haut, avec les dossiers fermés. Et chaque rangement garde sa forme (une liste reste une liste) : sinon l'appli ne s'ouvrirait plus */
+const LISTES = ["mt-encart-v1", "mt-sos-nums", "mt-books-user", "mt-books-lib", "k2-cartes"], SUIVIS = ["meds", "rdvs", "gly", "pds", "hab"];
+function formes(d){
+  LISTES.forEach((k)=>{ if (d[k] === undefined) return; const x = JSON.parse(d[k]); if (!Array.isArray(x)) delete d[k]; else d[k] = JSON.stringify(x.filter((y)=>k === "mt-sos-nums" ? typeof y === "string" : y && typeof y === "object" && (k !== "mt-books-user" || Array.isArray(y.pages)))); });
+  if (d["mt-sante-v1"]){ const x = JSON.parse(d["mt-sante-v1"]) || {}; SUIVIS.forEach((k)=>{ x[k] = (Array.isArray(x[k]) ? x[k] : []).filter((y)=>y && typeof y === "object"); }); d["mt-sante-v1"] = JSON.stringify(x); }
 }
 /* ce qui appartient au téléphone et ne vient jamais d'un fichier : la date de la dernière sauvegarde, et les clés à qui l'on fait confiance */
-const DU_TEL = /^k2-(last-(backup|photos)|racines|retraits|susp|levees)$/;
+const DU_TEL = /^k2-(last-(backup|photos)|racines|retraits|susp|susp-du|levees)$/;
 function restoreFile(file){
   const r = new FileReader(), non = ()=>alert(T("restoreBad"));
   r.onerror = non;
   r.onload = async () => {
     let j = null, dossiers = null;
     try { j = await cfLireFichier(JSON.parse(r.result)); if (j.kairos_sauvegarde !== 1 || !j.data || typeof j.data !== "object" || !Object.keys(j.data).some(MINE)) j = null;
-      else { ["mt-card-v2", "mt-sante-v1", "mt-encart-v1"].forEach((k)=>{ if (j.data[k]) j.data[k] = JSON.stringify(propre(JSON.parse(j.data[k]))); });
-        if (!/^data:image\/[\w.+-]+;base64,[\w+/=]+$/.test(j.data["mt-pdf-logo"])) delete j.data["mt-pdf-logo"];
+      else { formes(j.data); ["mt-card-v2", "mt-sante-v1", "mt-encart-v1", "mt-books-user", "mt-books-lib"].forEach((k)=>{ if (j.data[k]) j.data[k] = JSON.stringify(propre(JSON.parse(j.data[k]))); });
+        if (!estPhoto(j.data["mt-pdf-logo"])) delete j.data["mt-pdf-logo"];
         dossiers = JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders; } } catch(e){ if (e && e.message === "annule") return; j = null; }
     if (!j || !Array.isArray(dossiers)) return non();
     const ok = await kModal({ title: T("restoreQ"), text: T("restoreTxt") + " (" + (j.date || "?") + ")", ok: T("restoreOk"), backup: true });
@@ -4618,6 +4651,8 @@ async function addCarteText(txt){
   let f = null;
   try { f = txt.startsWith("K1.") ? await KC.deballer(txt) : KC.lireCarte(txt); } catch(e){ f = null; }
   if (f && f.type === "racine"){
+    /* retirée une fois, retirée pour de bon : son ancienne admission ne la fait pas revenir */
+    if (S.get("k2-retraits", []).includes((f.racine || {}).cle)){ alert(T("rootBad") + "cette organisation a été retirée"); return false; }
     const r = await KC.verifierRacine(f, rootsAll(), today(), KAIROS_RACINE_0);
     if (!r.ok){ alert(T("rootBad") + r.raison); return false; }
     S.set("k2-racines", S.get("k2-racines", []).filter((x)=>x.cle !== r.cle).concat({ nom: r.nom, cle: r.cle, type: r.type, au: r.au, provisoire: !!r.provisoire, fond: KAIROS_RACINE_0 }));
@@ -4625,30 +4660,34 @@ async function addCarteText(txt){
     return T(r.confirmee ? "rootConfirmed" : "rootAdded") + r.nom + (r.provisoire ? " · " + T("provisoire") : "");
   }
   if (f && f.type === "retrait"){
-    const r = await KC.verifierRetrait(f, rootsAll(), KAIROS_RACINE_0);
+    const r = await KC.verifierRetrait(f, rootsAll(), KAIROS_RACINE_0, rootsKnown());
     if (!r.ok){ alert(T("retraitBad") + r.raison); return false; }
     S.set("k2-retraits", S.get("k2-retraits", []).concat(r.cle));
     S.set("k2-racines", S.get("k2-racines", []).filter((x)=>x.cle !== r.cle));
     await refreshCartes();
     return T("rootRemoved") + r.nom;
   }
+  const cle = f && (f.suspension || f.levee || {}).cle, vu = String(S.get("k2-susp-du", {})[cle] || ""), note = (q, a) => S.set("k2-susp-du", { ...S.get("k2-susp-du", {}), [q]: a > vu ? a : vu });
   if (f && f.type === "suspension"){
-    const r = await KC.verifierSuspension(f, rootsKnown(), KAIROS_RACINE_0, today(), S.get("k2-levees", {})[f.suspension && f.suspension.cle] || null);
+    const r = await KC.verifierSuspension(f, rootsKnown(), KAIROS_RACINE_0, today(), S.get("k2-levees", {})[cle] || null, vu);
     if (!r.ok){ alert(T("suspBad") + r.raison); return false; }
-    const sp = S.get("k2-susp", {}); sp[r.cle] = r.au; S.set("k2-susp", sp);
+    const sp = S.get("k2-susp", {}); sp[r.cle] = r.au; S.set("k2-susp", sp); note(r.cle, r.du);
     await refreshCartes();
     return T("rootSuspended") + r.nom + " → " + r.au;
   }
   if (f && f.type === "levee"){
-    const r = await KC.verifierLevee(f, rootsAll(), KAIROS_RACINE_0, rootsKnown(), S.get("k2-susp", {})[f.levee && f.levee.cle] || null);
+    const r = await KC.verifierLevee(f, rootsAll(), KAIROS_RACINE_0, rootsKnown(), S.get("k2-susp", {})[cle] || null, vu);
     if (!r.ok){ alert(T("leveeBad") + r.raison); return false; }
-    const sp = S.get("k2-susp", {}); delete sp[r.cle]; S.set("k2-susp", sp);
-    if (!r.parFondateur){ const lv = S.get("k2-levees", {}); lv[r.cle] = r.du || today(); S.set("k2-levees", lv); }
+    const sp = S.get("k2-susp", {}); delete sp[r.cle]; S.set("k2-susp", sp); note(r.cle, (r.du < today() ? r.du : today()) + "L"); /* « L » : la carte de suspension du même jour ne revient pas */
+    if (!r.parFondateur){ const lv = S.get("k2-levees", {}); lv[r.cle] = r.du; S.set("k2-levees", lv); }
     await refreshCartes();
     return T("rootLifted") + r.nom;
   }
   if (!carteOk({ fichier: f }) || typeof f.carte.emetteur !== "string" || !f.carte.emetteur.trim()){ alert(T("bad")); return false; }
   const r = await verifierCarte(f);
+  /* une carte non signée ne prend pas la place d'une carte vérifiée du même nom */
+  const deja = r.statut === "non_verifiee" && CARTES.find((c)=>c.fichier.carte.id === f.carte.id && c.fichier.carte.emetteur === f.carte.emetteur);
+  if (deja && (await verifierCarte(deja.fichier)).statut === "verifiee"){ alert("⚠️ " + f.carte.emetteur + " · " + etatCarte(r)); return false; }
   CARTES = CARTES.filter((c)=>!(c.fichier.carte.id === f.carte.id && c.fichier.carte.emetteur === f.carte.emetteur));
   CARTES.push({ fichier: f, statut: r.statut, via: r.via || null, raison: r.raison || "", ajout: today() });
   S.set("k2-cartes", CARTES); renderWallet(); renderPartners(); renderEspace(); renderLost();
@@ -4877,7 +4916,7 @@ function lostAddrObj(){
 function lostCardHtml(big){
   const st = lostState(), H = LOST[st.here] || LOST.en, M = LOST[L()] || LOST.en, a = lostAddrObj();
   const dirH = ["ar","ur","fa"].includes(st.here) ? "rtl" : "ltr";
-  return `<div class="k2-lost-card" dir="${dirH}" lang="${st.here}"${big?' style="font-size:1.3em;border:0"':""}><div class="big1">${E(H[0])}</div>
+  return `<div class="k2-lost-card" dir="${dirH}" lang="${E(st.here)}"${big?' style="font-size:1.3em;border:0"':""}><div class="big1">${E(H[0])}</div>
     <div class="big2">${LOST_ICO[st.what]} ${E(H[1])} ${E(H[2][st.what])}</div>
     ${a ? `<div class="addr" dir="auto" style="white-space:pre-line">📍 ${E(a.label)}${a.pos ? `${a.label?"<br>":""}<span style="font-weight:400;font-size:15px">GPS ${E(a.pos)}</span>` : ""}</div>` : ""}
     ${big ? replyHtml() : ""}
@@ -5216,7 +5255,7 @@ function malLignes(l){ const q = (k) => (I18N[l] && I18N[l]["q.douleur." + k]) |
 function showMal(){
   const b = $("#docBody"), o = OTHER(); if (!grand || !b) return; if (isLibre()) return showBig(true);
   const sens = (l) => ["ar","ur","fa"].includes(l) ? "rtl" : "ltr"; AFFICHE = showMal;
-  b.innerHTML = `<div class="k2-pick"><label for="k2BigLang" style="margin:0">${E(PICK)}</label>${otherSelect("k2BigLang")}</div><div class="k2-lost-card" dir="${sens(o)}" lang="${o}" style="border:0;font-size:1.15em">${malLignes(o).map(([q, r])=>`<div style="margin-bottom:14px"><div class="big1" style="font-weight:600">${E(q)}</div><div class="big2" style="margin-top:0;font-size:32px"><bdi>${E(r)}</bdi></div></div>`).join("")}<div dir="ltr">${sayBtns("data-say-mal")}</div></div>` +
+  b.innerHTML = `<div class="k2-pick"><label for="k2BigLang" style="margin:0">${E(PICK)}</label>${otherSelect("k2BigLang")}</div><div class="k2-lost-card" dir="${sens(o)}" lang="${E(o)}" style="border:0;font-size:1.15em">${malLignes(o).map(([q, r])=>`<div style="margin-bottom:14px"><div class="big1" style="font-weight:600">${E(q)}</div><div class="big2" style="margin-top:0;font-size:32px"><bdi>${E(r)}</bdi></div></div>`).join("")}<div dir="ltr">${sayBtns("data-say-mal")}</div></div>` +
     (o !== L() ? `<div class="k2-lost-card" dir="${sens(L())}" lang="${L()}" style="border-width:1px"><div class="mine" style="margin:0;padding:0;border:0;font-size:18px">${malLignes(L()).map(([q, r])=>`${E(q)} <b><bdi>${E(r)}</bdi></b>`).join("<br>")}</div></div>` : "");
   grand.classList.remove("hide"); grand.scrollTop = 0;
 }
@@ -5280,8 +5319,8 @@ function lgBuiltMap(code){
   ((NAMES[b.base] || [])).forEach((o, i)=>{ if (o && b.n[i]) m[o] = b.n[i]; });
   return m;
 }
-/* le code d'une langue ajoutée : des lettres, des chiffres et des tirets, rien d'autre, même s'il vient d'une sauvegarde */
-const LG_CODE = /^x-[\p{L}\p{M}\p{N}_-]{1,60}$/u, lgBons = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([c, p])=>p && typeof p === "object" && (LANGS.includes(c) || LG_CODE.test(c))));
+/* le code d'une langue : des lettres, des chiffres et des tirets, rien d'autre, même s'il vient d'une sauvegarde. Celles que l'on ajoute commencent par « x- » ; celles livrées avec l'appli peuvent s'appeler « it », « ht », « gcf-mq » */
+const LG_CODE = /^x-[\p{L}\p{M}\p{N}_-]{1,60}$/u, lgBons = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([c, p])=>p && typeof p === "object" && /^[\p{L}\p{M}\p{N}_-]{1,62}$/u.test(c)));
 const LG = {
   packs(){ const st = lgBons(S.get("k2-lg-packs", {})), out = Object.assign({}, st);
     Object.entries(LG_BUILT).forEach(([c, b])=>{ out[c] = Object.assign({ map: {} }, st[c] || {}, { name: b.name, base: b.base, dir: b.dir, kb: b.kb === "am" ? ((typeof KB_LAYOUTS !== "undefined" && KB_LAYOUTS.am) || []) : b.kb, perso: true, builtin: true }); });

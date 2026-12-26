@@ -34,28 +34,36 @@ const Roots = {
 };
 /* ce qui est gardé peut venir d'une vieille sauvegarde : une liste abîmée ne doit pas empêcher l'app de s'ouvrir */
 const liste = (k) => { const x = S.get(k, []); return Array.isArray(x) ? x : []; };
+/* du texte, ou rien : une carte mal faite ne doit pas empêcher la page de s'ouvrir */
+const brut = (x) => typeof x === "string" || typeof x === "number" ? String(x) : "";
 const Cards = {
   l: liste("k2-cartes"), save: () => S.set("k2-cartes", Cards.l), kc: () => AMU.load("js/cartes.js"),
-  mine: () => Cards.l.filter((c) => c && c.fichier && c.fichier.carte && !ESSAI.test(c.fichier.carte.sig || "")),
-  live: () => Cards.mine().filter((c) => !Cards.dead(c)), old: () => Cards.mine().filter(Cards.dead), dead: (c) => c.statut === "expiree" || (DAY.test(c.fichier.carte.fin || "") && c.fichier.carte.fin < ymd()),
-  key: (c) => c.fichier.carte.id + "|" + c.fichier.carte.emetteur, get: (k) => Cards.mine().find((c) => Cards.key(c) === k),
+  mine: () => Cards.l.filter((c) => c && c.fichier && c.fichier.carte && !ESSAI.test(brut(c.fichier.carte.sig))),
+  live: () => Cards.mine().filter((c) => !Cards.dead(c)), old: () => Cards.mine().filter(Cards.dead), dead: (c) => c.statut === "expiree" || (DAY.test(brut(c.fichier.carte.fin)) && c.fichier.carte.fin < ymd()),
+  key: (c) => brut(c.fichier.carte.id) + "|" + brut(c.fichier.carte.emetteur), get: (k) => Cards.mine().find((c) => Cards.key(c) === k),
   /* ce qui est écrit sur une carte vient de l'extérieur : on n'en montre que ce qui est attendu, à la bonne taille */
   see(c) {
     const k = c.fichier.carte, s = (x, n) => typeof x === "string" || typeof x === "number" ? net1(String(x)).slice(0, n).replace(/ (?=[%€])/g, "\u00a0") : "", a = (x) => Array.isArray(x) ? x.slice(0, 60) : [];
-    return { nom: s(k.emetteur, 80) || "?", fin: DAY.test(k.fin || "") ? k.fin : "", ad: s(k.adresse, 240), l: a(k.langues).find((x) => typeof x === "string" && known(x)) || "",
-      of: a(k.encarts).filter((x) => x && s(x.titre, 1)).map((x) => ({ c: CATS.indexOf(x.cat), t: s(x.titre, 160), code: s(x.code, 40), d: DAY.test(x.date || "") ? x.date : "", h: HOUR.test(x.heure || "") ? x.heure : "", p: s(x.lieu, 120) })),
+    return { nom: s(k.emetteur, 80) || "?", fin: DAY.test(brut(k.fin)) ? k.fin : "", ad: s(k.adresse, 240), l: a(k.langues).find((x) => typeof x === "string" && known(x)) || "",
+      of: a(k.encarts).filter((x) => x && s(x.titre, 1)).map((x) => ({ c: CATS.indexOf(x.cat), t: s(x.titre, 160), code: s(x.code, 40), d: DAY.test(brut(x.date)) ? x.date : "", h: HOUR.test(brut(x.heure)) ? x.heure : "", p: s(x.lieu, 120) })),
       co: a(k.consignes).map((x) => s(x, 300)).filter(Boolean), mo: a(k.mots).filter((x) => x && s(x.mot, 1)).map((x) => [s(x.mot, 80), [s(x.sens, 120), s(x.langue, 40)].filter(Boolean).join(", ")]), li: k.livre && s(k.livre.titre, 1) ? [s(k.livre.titre, 160), s(k.livre.code, 40)] : null };
   },
   async refresh() { const l = Cards.mine(); if (!l.length || !(await Cards.kc())) return; for (const c of l) { try { const r = await KC.verifier(c.fichier, Roots.all(), ymd()); c.statut = r.statut; c.via = r.via || null; c.raison = r.raison || ""; } catch (e) { c.statut = "non_verifiee"; } } Cards.save(); },
+  /* un lien peut venir de n'importe qui : on dit de qui est la carte, et elle n'entre que si la personne le veut */
+  veut(f) { const a = f.retrait || f.suspension || f.levee, n = f.carte ? f.carte.emetteur : f.racine ? f.racine.nom : a ? (Roots.known().find((r) => r.cle === a.cle) || {}).nom : ""; return typeof n === "string" && n.trim() ? UI.ask({ title: net1(n).slice(0, 80), text: U("evCards"), ok: T("addOk") }) : true; },
   /* une carte, ou l'annonce d'une organisation reconnue (admise, retirée, mise en pause, rétablie) */
   async take(f) {
     const no = { ok: false }, d = ymd(), R = () => S.get("k2-racines", []), say = async (nom) => { await Cards.refresh(); return { ok: true, msg: clean(nom) }; };
-    if (f.type === "racine") { const r = await KC.verifierRacine(f, Roots.all(), d, FOND); if (!r.ok) return no; S.set("k2-racines", R().filter((x) => x.cle !== r.cle).concat({ nom: r.nom, cle: r.cle, type: r.type, au: r.au, provisoire: !!r.provisoire, fond: FOND })); return say(r.nom); }
-    if (f.type === "retrait") { const r = await KC.verifierRetrait(f, Roots.all(), FOND); if (!r.ok) return no; S.set("k2-retraits", S.get("k2-retraits", []).concat(r.cle)); S.set("k2-racines", R().filter((x) => x.cle !== r.cle)); return say(r.nom); }
-    if (f.type === "suspension") { const r = await KC.verifierSuspension(f, Roots.known(), FOND, d, S.get("k2-levees", {})[(f.suspension || {}).cle] || null); if (!r.ok) return no; S.set("k2-susp", { ...S.get("k2-susp", {}), [r.cle]: r.au }); return say(r.nom); }
-    if (f.type === "levee") { const r = await KC.verifierLevee(f, Roots.all(), FOND, Roots.known()); if (!r.ok) return no; const s = S.get("k2-susp", {}); delete s[r.cle]; S.set("k2-susp", s); if (!r.parFondateur) S.set("k2-levees", { ...S.get("k2-levees", {}), [r.cle]: r.du || d }); return say(r.nom); }
+    if (f.type === "racine") { /* retirée une fois, retirée pour de bon : son ancienne admission ne la fait pas revenir */ if (S.get("k2-retraits", []).includes((f.racine || {}).cle)) return no; const r = await KC.verifierRacine(f, Roots.all(), d, FOND); if (!r.ok) return no; S.set("k2-racines", R().filter((x) => x.cle !== r.cle).concat({ nom: r.nom, cle: r.cle, type: r.type, au: r.au, provisoire: !!r.provisoire, fond: FOND })); return say(r.nom); }
+    if (f.type === "retrait") { const r = await KC.verifierRetrait(f, Roots.all(), FOND, Roots.known()); if (!r.ok) return no; S.set("k2-retraits", S.get("k2-retraits", []).concat(r.cle)); S.set("k2-racines", R().filter((x) => x.cle !== r.cle)); return say(r.nom); }
+    const cle = (f.suspension || f.levee || {}).cle, vu = String(S.get("k2-susp-du", {})[cle] || ""), note = (q, a) => S.set("k2-susp-du", { ...S.get("k2-susp-du", {}), [q]: a > vu ? a : vu });
+    if (f.type === "suspension") { const r = await KC.verifierSuspension(f, Roots.known(), FOND, d, S.get("k2-levees", {})[cle] || null, vu); if (!r.ok) return no; S.set("k2-susp", { ...S.get("k2-susp", {}), [r.cle]: r.au }); note(r.cle, r.du); return say(r.nom); }
+    /* « L » : ce jour-là, la suspension a été levée ; la carte de suspension du même jour ne revient pas */
+    if (f.type === "levee") { const r = await KC.verifierLevee(f, Roots.all(), FOND, Roots.known(), S.get("k2-susp", {})[cle] || null, vu); if (!r.ok) return no; const s = S.get("k2-susp", {}), le = r.du < d ? r.du : d; delete s[r.cle]; S.set("k2-susp", s); note(r.cle, le + "L"); if (!r.parFondateur) S.set("k2-levees", { ...S.get("k2-levees", {}), [r.cle]: r.du }); return say(r.nom); }
     const k = f.carte; if (!k || typeof k !== "object" || typeof k.emetteur !== "string" || !k.emetteur.trim() || ESSAI.test(k.sig || "") || JSON.stringify(f).length > 60000) return no;
-    const r = await KC.verifier(f, Roots.all(), d), c = { fichier: f, statut: r.statut, via: r.via || null, raison: r.raison || "", ajout: d };
+    const r = await KC.verifier(f, Roots.all(), d), c = { fichier: f, statut: r.statut, via: r.via || null, raison: r.raison || "", ajout: d }, old = Cards.get(Cards.key(c));
+    /* une carte non signée ne prend pas la place d'une carte vérifiée du même nom : on montre la vraie */
+    if (old && r.statut === "non_verifiee" && (await KC.verifier(old.fichier, Roots.all(), d)).statut === "verifiee") return { ok: true, a: "pcard", v: Cards.key(old) };
     Cards.l = Cards.l.filter((x) => !(x && x.fichier && x.fichier.carte && Cards.key(x) === Cards.key(c))).concat(c); if (!Cards.save()) return { ok: false, plein: true }; return { ok: true, a: "pcard", v: Cards.key(c) };
   }
 };
@@ -64,7 +72,7 @@ const net1 = (x) => x.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200e\u200f\u20
 
 /* ---------- mes événements ---------- */
 const Evts = {
-  l: liste("k2-evts").filter((x) => x && typeof x.id === "string" && DAY.test(x.d)), save: () => S.set("k2-evts", Evts.l), get: (id) => Evts.l.find((x) => x.id === id), name: (x) => x.n || (EK[x.k] ? ekName(x.k) : ""), col: (x) => EK[x.k] ? EK[x.k][1] : COL.blue, ic: (x) => EK[x.k] ? EK[x.k][0] : "calendar-star",
+  l: propre(liste("k2-evts")).filter((x) => x && typeof x.id === "string" && DAY.test(x.d) && (!x.h || HOUR.test(x.h))), save: () => S.set("k2-evts", Evts.l), get: (id) => Evts.l.find((x) => x.id === id), name: (x) => x.n || (EK[x.k] ? ekName(x.k) : ""), col: (x) => EK[x.k] ? EK[x.k][1] : COL.blue, ic: (x) => EK[x.k] ? EK[x.k][0] : "calendar-star",
   pos: (x) => { const [a, b] = String(x.g || "").split(",").map(Number); return a && b && Math.abs(a) <= 90 && Math.abs(b) <= 180 ? { lat: a, lon: b } : null; },
   /* reçu de quelqu'un : seulement ce qu'on attend, à la bonne taille */
   read(o) {
@@ -80,10 +88,10 @@ const Evts = {
     return a.sort((x, y) => (x.d + (x.h || "99")).localeCompare(y.d + (y.h || "99")));
   },
   next: () => Evts.all().filter((x) => x.d >= ymd()), past: () => Evts.all().filter((x) => x.d < ymd()).reverse(), today: () => Evts.all().filter((x) => x.d === ymd()),
-  /* un texte lu dans un QR code, collé, ou un fichier. Rend ce qu'il faut ouvrir */
-  async take(txt) {
+  /* un texte lu dans un QR code, collé, ou un fichier. Rend ce qu'il faut ouvrir. « lien » : l'app a été ouverte par un lien ; un événement se montre tout de suite, une carte de partenaire attend l'accord de la personne */
+  async take(txt, lien) {
     txt = String(txt || "").trim(); const m = /K1\.[A-Za-z0-9_-]{8,}/.exec(txt); let f = null; if (txt.length > 90000 || !(await Cards.kc())) return { ok: false }; try { f = m ? await KC.deballer(m[0]) : JSON.parse(txt); } catch (e) {} if (!f || typeof f !== "object") return { ok: false };
-    if (f.type !== "evenement") return Cards.take(f).catch(() => ({ ok: false }));
+    if (f.type !== "evenement") { if (lien && !(await Cards.veut(f))) return { ok: false, non: true }; return Cards.take(f).catch(() => ({ ok: false })); }
     const x = Evts.read(f.evenement || {}); if (!x) return { ok: false }; const old = Evts.get(x.id); if (old && !old.r) return { ok: true, a: "evt", v: old.id };
     Evts.l = Evts.l.filter((y) => y !== old).concat({ ...x, r: ymd() }); return Evts.save() ? { ok: true, a: "evt", v: x.id } : { ok: false, plein: true };
   }
@@ -166,8 +174,8 @@ async function evShare(x) {
 }
 
 /* ================= AJOUTER : caméra, photo, code ou fichier ================= */
-async function evOpen(txt) {
-  const r = await Evts.take(txt); if (!r.ok) { haptic(20); if (r.plein) UI.toast(U("wrFail"), "warning"); else UI.ask({ title: T("qrOther") }); return false; }
+async function evOpen(txt, lien) {
+  const r = await Evts.take(txt, lien); if (r.non) return false; if (!r.ok) { haptic(20); if (r.plein) UI.toast(U("wrFail"), "warning"); else UI.ask({ title: T("qrOther") }); return false; }
   Layers.closeAll(); if (Nav.stack.length) Nav.home(); if (TAB !== "evts" && !SIMP()) UI.tab("evts"); evDraw(); if (r.msg) UI.toast(r.msg, "seal-check-f", 3600); else setTimeout(() => A[r.a](null, r.v), 340); return true;
 }
 const evPhoto = () => pick({}, async ([f]) => { if (!f) return; const t = await Lire.photo(f); if (t) evOpen(t); else UI.ask({ title: T("qrOther") }); });

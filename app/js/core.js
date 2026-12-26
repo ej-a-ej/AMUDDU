@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "3.1";
+const D = AMU.base, VERSION = "3.1.2";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
 Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {} });
@@ -224,9 +224,9 @@ const Geo = {
   /* ce qui part vers un service de carte : arrondi à une centaine de mètres */
   round: (p) => ({ lat: +(+p.lat).toFixed(3), lon: +(+p.lon).toFixed(3) }),
   link: (la, lo) => `https://maps.google.com/?q=${la},${lo}`,
-  go: (la, lo) => IOS ? `https://maps.apple.com/?daddr=${la},${lo}` : ANDROID ? `geo:${la},${lo}?q=${la},${lo}` : `https://www.openstreetmap.org/directions?to=${la},${lo}`,
+  go: (a, o, la = encodeURIComponent(a), lo = encodeURIComponent(o)) => IOS ? `https://maps.apple.com/?daddr=${la},${lo}` : ANDROID ? `geo:${la},${lo}?q=${la},${lo}` : `https://www.openstreetmap.org/directions?to=${la},${lo}`,
   /* montrer un lieu : dans l'app de cartes du téléphone, sinon sur OpenStreetMap */
-  view: (la, lo) => IOS ? `https://maps.apple.com/?ll=${la},${lo}&q=${la},${lo}` : ANDROID ? `geo:${la},${lo}?q=${la},${lo}` : `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=17/${la}/${lo}`,
+  view: (a, o, la = encodeURIComponent(a), lo = encodeURIComponent(o)) => IOS ? `https://maps.apple.com/?ll=${la},${lo}&q=${la},${lo}` : ANDROID ? `geo:${la},${lo}?q=${la},${lo}` : `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=17/${la}/${lo}`,
   /* « autour de moi » dans l'app de cartes du téléphone : c'est elle qui cherche, sans limite d'utilisateurs */
   near: (q, p) => { q = encodeURIComponent(q); return ANDROID ? `geo:${p ? p.lat + "," + p.lon : "0,0"}?q=${q}` : IOS || /Mac/.test(navigator.platform) ? `https://maps.apple.com/?q=${q}${p ? `&sll=${p.lat},${p.lon}` : ""}` : `https://www.openstreetmap.org/search?query=${q}`; }
 };
@@ -273,12 +273,18 @@ async function shareText(title, text, files = []) {
 }
 
 /* ---------- données de l'app ---------- */
+/* ce qui vient d'un fichier reçu, ou d'une autre page du même site : les textes ne bougent pas, mais les champs techniques (numéro interne, couleur, position, heure, mesure)
+   ne gardent que ce qu'ils doivent contenir. Appliqué à la restauration, et encore à chaque ouverture */
+const SIGNES = { id: /[^\w.:-]/g, color: /[^#\w(),.% -]/g, lat: /[^\d.,+-]/g, lon: /[^\d.,+-]/g, time: /[^\d:]/g, date: /[^\d-]/g, type: /[^\w-]/g }, MESURES = ["v", "kg"], SUIVIS = ["meds", "rdvs", "gly", "pds", "hab"];
+const propre = (v, k) => { if (v && typeof v === "object") { for (const c of Object.keys(v)) v[c] = propre(v[c], Array.isArray(v) ? k : c); return v; } return typeof v !== "string" ? v : MESURES.includes(k) ? Number(v) || 0 : SIGNES[k] instanceof RegExp ? v.replace(SIGNES[k], "") : v; };
+/* une liste reste une liste : un rangement abîmé ne doit pas empêcher l'app de s'ouvrir */
+const fiches = (x) => (Array.isArray(x) ? x : []).filter((y) => y && typeof y === "object"), suivi = (h) => { h = propre(h && typeof h === "object" ? h : {}); SUIVIS.forEach((k) => { h[k] = fiches(h[k]); }); return h; };
 const COL = { green: "#1f6545", ochre: "#a8571a", plum: "#7a3d6c", red: "#b3261e", blue: "#2a4f7a" };
 const FCOL = ["", "#e5484d", "#e08700", "#2e7d32", "#1976d2", "#8e24aa", "#00838f"];
 const Store = {
-  card: (() => { const c = S.get("mt-card-v2", null) || { folders: [] }; if (!Array.isArray(c.folders)) c.folders = []; c.folders.forEach((f) => { f.numbers = Array.isArray(f.numbers) ? f.numbers : []; f.photos = Array.isArray(f.photos) ? f.photos : []; f.pin = !!f.pin; f.locked = !!f.locked; }); return c; })(),
+  card: (() => { const c = propre(S.get("mt-card-v2", null)) || { folders: [] }; c.folders = fiches(c.folders); c.folders.forEach((f) => { f.numbers = Array.isArray(f.numbers) ? f.numbers : []; f.photos = Array.isArray(f.photos) ? f.photos : []; f.pin = !!f.pin; f.locked = !!f.locked; }); return c; })(),
   saveCard: () => S.set("mt-card-v2", Store.card),
-  health: Object.assign({ meds: [], rdvs: [], gly: [], pds: [], hab: [], taille: "" }, S.get("mt-sante-v1", {})),
+  health: { taille: "", ...suivi(S.get("mt-sante-v1", {})) },
   saveHealth: () => S.set("mt-sante-v1", Store.health),
   me: Object.assign({ prenom: "", allergie: "", traitement: "", groupe: "" }, S.get("k2-moi", {})),
   saveMe: () => S.set("k2-moi", Store.me),
@@ -328,15 +334,19 @@ const Backup = {
     if (await giveFile(new Blob([JSON.stringify({ kairos_sauvegarde: 1, date: ymd(), data, photos })], { type: "application/json" }), "kairos-sauvegarde-" + ymd() + ".json")) S.set("k2-last-backup", ymd());
   },
   /* ce qui appartient au téléphone et ne vient jamais d'un fichier : la date de la dernière sauvegarde, et les clés à qui l'on fait confiance (cartes des partenaires) */
-  tel: /^k2-(last-(backup|photos)|racines|retraits|susp|levees)$/, mien: /^(mt-|medical-traveler|k2-)/,
-  /* un fichier peut venir de quelqu'un d'autre : les textes ne bougent pas, mais les champs techniques (numéro interne, couleur, position) ne gardent que leurs signes normaux */
-  signes: { id: /[^\w.:-]/g, color: /[^#\w(),.% ]/g, lat: /[^\d.,+-]/g, lon: /[^\d.,+-]/g },
-  propre(v, k) { if (v && typeof v === "object") { Object.keys(v).forEach((c) => { v[c] = Backup.propre(v[c], Array.isArray(v) ? k : c); }); return v; } return typeof v === "string" && Backup.signes[k] instanceof RegExp ? v.replace(Backup.signes[k], "") : v; },
+  tel: /^k2-(last-(backup|photos)|racines|retraits|susp|susp-du|levees)$/, mien: /^(mt-|medical-traveler|k2-)/,
+  /* un fichier peut venir de quelqu'un d'autre : champs techniques nettoyés, listes vérifiées, et codes de langue réduits à des lettres et des chiffres */
+  net(d) {
+    const lu = (k) => JSON.parse(d[k]), mets = (k, v) => { d[k] = JSON.stringify(v); };
+    ["mt-card-v2", "mt-encart-v1", "k2-evts", "k2-app-care"].forEach((k) => { if (d[k]) mets(k, propre(lu(k))); }); if (d["mt-sante-v1"]) mets("mt-sante-v1", suivi(lu("mt-sante-v1"))); if (d["k2-app-care"] && !Array.isArray((lu("k2-app-care") || {}).items)) delete d["k2-app-care"];
+    ["mt-encart-v1", "mt-books-user", "mt-books-lib", "k2-evts", "k2-cartes"].forEach((k) => { if (d[k]) mets(k, fiches(lu(k)).filter((x) => k !== "mt-books-user" || Array.isArray(x.pages))); }); if (d["mt-sos-nums"]) mets("mt-sos-nums", [].concat(lu("mt-sos-nums")).filter((x) => typeof x === "string"));
+    if (d["k2-lg-packs"]) mets("k2-lg-packs", Object.fromEntries(Object.entries(lu("k2-lg-packs") || {}).filter(([c, p]) => /^[\p{L}\p{M}\p{N}_-]{1,62}$/u.test(c) && p && typeof p === "object").map(([c, p]) => [c, { ...p, name: String(p.name || c).slice(0, 60), dir: p.dir === "rtl" || p.dir === "ltr" ? p.dir : "", kb: [].concat(p.kb || []).map(String).slice(0, 8), map: p.map && typeof p.map === "object" ? p.map : {} }])));
+  },
   dossiers: (j) => JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders,
   async read(file) {
     try {
       const j = JSON.parse(await readText(file)), d = j && j.data; if (!j || j.kairos_sauvegarde !== 1 || !d || typeof d !== "object" || !Object.keys(d).some((k) => Backup.mien.test(k))) return null;
-      ["mt-card-v2", "mt-sante-v1", "mt-encart-v1", "k2-evts"].forEach((k) => { if (d[k]) d[k] = JSON.stringify(Backup.propre(JSON.parse(d[k]))); });
+      Backup.net(d);
       /* une carte de partenaire est revérifiée ici : son « vérifiée » ne se copie pas d'un fichier */
       if (d["k2-cartes"]) d["k2-cartes"] = JSON.stringify(JSON.parse(d["k2-cartes"]).map((c) => ({ ...c, statut: "non_verifiee", via: null })));
       if (d["mt-pdf-logo"] && !/^data:image\/[\w.+-]+;base64,[\w+/=]+$/.test(d["mt-pdf-logo"])) delete d["mt-pdf-logo"];

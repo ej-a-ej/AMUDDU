@@ -1,4 +1,4 @@
-AMUDDU, l'app, version 3.1. © E.J.A.
+AMUDDU, l'app, version 3.1.1. © E.J.A.
 
 ADRESSE
 https://amuddu-app.vercel.app/app/ (hébergé par Vercel)
@@ -31,6 +31,7 @@ Une personne crée un événement et le partage par un lien ou un QR code. Tout 
 rien n'est enregistré sur un serveur, et le site ne reçoit pas ce contenu. L'adresse du lien est dans js/evts.js (amuddu-app.vercel.app).
 Les cartes des partenaires sont signées avec votre clé fondatrice, en dehors de ce dépôt. L'app les vérifie seulement (js/cartes.js).
 Une carte signée s'affiche « Vérifiée » ; toute autre, « Non vérifiée ». Les anciennes cartes d'essai sont ignorées.
+Une carte reçue par un lien n'entre que si la personne appuie sur « Ajouter » ; scannée ou collée dans l'app, elle entre directement.
 Dans une carte, une offre peut avoir en plus "date": "2027-01-09", "heure": "20:00" et "lieu": "Grande scène" :
 elle apparaît alors dans « À venir », et le jour même sur l'accueil.
 js/qr.js fabrique les QR codes ; js/jsqr.js les lit quand le téléphone n'a pas son propre lecteur.
@@ -78,7 +79,7 @@ si l'app devient très utilisée, il faudra un service dédié.
 Règles : https://operations.osmfoundation.org/policies/nominatim/ et https://ovp.dresel.systems/en/faq.html
 
 PUBLIER UNE NOUVELLE VERSION
-Changez VERSION dans sw.js et dans js/core.js (par exemple 3.1.1), sinon les téléphones gardent l'ancienne copie
+Changez VERSION dans sw.js et dans js/core.js (par exemple 3.1.2), sinon les téléphones gardent l'ancienne copie
 et les Réglages affichent l'ancien numéro.
 GitHub Pages se met à jour tout seul. Vercel aussi, une fois le dépôt relié ; ses réglages sont dans vercel.json, à la racine
 du dépôt : il n'y a rien à remplir.

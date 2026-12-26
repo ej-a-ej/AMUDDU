@@ -40,6 +40,9 @@ const KC = (() => {
   const jours = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
   const plusJours = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
   const normRacines = (r) => [].concat(r).filter(Boolean).map((x) => typeof x === 'string' ? { cle: x, type: 'fondateur' } : x);
+  /* une signature ne vaut que pour ce qu'elle signe. Les champs propres aux autres documents sont refusés : sinon la carte d'admission d'une racine, que tout le monde peut lire, servirait aussi à la retirer, à lever sa suspension ou de licence */
+  const JOUR = /^\d{4}-\d{2}-\d{2}$/, INTRUS = { licence: ['type', 'regles', 'motif'], racine: ['role'], retrait: ['nom', 'type', 'regles', 'role', 'du', 'au'], suspension: ['nom', 'type', 'regles', 'role'], levee: ['nom', 'type', 'regles', 'role', 'au'] };
+  const bonActe = (genre, x) => !!x && typeof x === 'object' && !INTRUS[genre].some((k) => k in x) && (!/^(suspension|levee)$/.test(genre) || JOUR.test(x.du));
   async function signaturesValides(liste, objet, signatures, exclure) {
     const cles = new Set(normRacines(liste).map((r) => r.cle)), bons = new Set();
     for (const p of signatures || []) {
@@ -50,7 +53,7 @@ const KC = (() => {
   }
   async function verifierRacine(rc, racines, maintenant = new Date().toISOString().slice(0, 10), cleFondateur = null) {
     const liste = normRacines(racines);
-    if (!rc || rc.type !== 'racine' || !rc.racine || !rc.racine.cle) return { ok: false, raison: 'carte racine illisible' };
+    if (!rc || rc.type !== 'racine' || !rc.racine || !rc.racine.cle || !bonActe('racine', rc.racine)) return { ok: false, raison: 'carte racine illisible' };
     const R = rc.racine, regle = REGLES.types[R.type];
     if (!regle || R.type === 'fondateur') return { ok: false, raison: 'type de racine inconnu (grande, petite ou ong)' };
     if ((R.regles || 1) > REGLES.v) return { ok: false, raison: 'règles plus récentes que cette version de AMUDDU : mettez AMUDDU à jour' };
@@ -71,7 +74,7 @@ const KC = (() => {
   /* --- retrait d'une racine : autant de signatures qu'il en a fallu pour l'admettre ; le fondateur seul peut retirer ce qu'il a débloqué seul --- */
   async function verifierRetrait(rt, racines, cleFondateur = null) {
     const liste = normRacines(racines);
-    if (!rt || rt.type !== 'retrait' || !rt.retrait || !rt.retrait.cle) return { ok: false, raison: 'carte de retrait illisible' };
+    if (!rt || rt.type !== 'retrait' || !rt.retrait || !rt.retrait.cle || !bonActe('retrait', rt.retrait)) return { ok: false, raison: 'carte de retrait illisible' };
     const cible = liste.find((x) => x.cle === rt.retrait.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     if (cible.type === 'fondateur') return { ok: false, raison: 'la racine du fondateur ne se retire que par une mise à jour' };
@@ -89,7 +92,7 @@ const KC = (() => {
   const SUSP_MAX = 30, LEVEE_PROTEGE = 90;
   async function verifierSuspension(sp, racines, cleFondateur, maintenant = new Date().toISOString().slice(0, 10), derniereLevee = null) {
     const liste = normRacines(racines), X = sp && sp.suspension;
-    if (!sp || sp.type !== 'suspension' || !X || !X.cle || !X.du || !X.au) return { ok: false, raison: 'carte de suspension illisible' };
+    if (!sp || sp.type !== 'suspension' || !X || !X.cle || !X.du || !X.au || !bonActe('suspension', X)) return { ok: false, raison: 'carte de suspension illisible' };
     const cible = liste.find((x) => x.cle === X.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     if (cible.type === 'fondateur') return { ok: false, raison: 'la racine du fondateur ne se suspend pas' };
@@ -103,9 +106,11 @@ const KC = (() => {
       return { ok: false, raison: `les parrains ont levé une suspension le ${derniereLevee} : pas de nouvelle suspension avant le ${plusJours(derniereLevee, LEVEE_PROTEGE + 1)}` };
     return { ok: true, cle: cible.cle, nom: cible.nom, au: X.au };
   }
-  async function verifierLevee(lv, racines, cleFondateur, toutes = null) {
+  /* finSusp : fin de la suspension en cours sur ce téléphone. Une levée plus ancienne qu'elle ne peut pas la concerner */
+  async function verifierLevee(lv, racines, cleFondateur, toutes = null, finSusp = null) {
     const liste = normRacines(racines), X = lv && lv.levee;
-    if (!lv || lv.type !== 'levee' || !X || !X.cle) return { ok: false, raison: 'carte de levée illisible' };
+    if (!lv || lv.type !== 'levee' || !X || !X.cle || !bonActe('levee', X)) return { ok: false, raison: 'carte de levée illisible' };
+    if (JOUR.test(finSusp || '') && X.du < plusJours(finSusp, -SUSP_MAX)) return { ok: false, raison: 'cette levée est plus ancienne que la suspension' };
     const cible = normRacines(toutes || racines).find((x) => x.cle === X.cle);
     if (!cible) return { ok: false, raison: 'cette racine n’est pas connue ici' };
     const bons = await signaturesValides(liste.concat(cleFondateur ? [cleFondateur] : []), X, lv.signatures, cible.cle);
@@ -119,7 +124,7 @@ const KC = (() => {
     const non = (raison) => ({ statut: 'non_verifiee', raison, emetteur: fichier?.carte?.emetteur || 'inconnu' });
     if (!fichier || fichier.kairos !== 1 || !Array.isArray(fichier.chaine) || !fichier.carte) return non('fichier illisible');
     const ch = fichier.chaine;
-    if (ch.length < 1 || ch.length > 3) return non('chaîne de licences anormale');
+    if (ch.length < 1 || ch.length > 3 || !ch.every((l) => bonActe('licence', l))) return non('chaîne de licences anormale');
     const racines = normRacines(racine);
     let cleParent = null, rac = null;
     for (let i = 0; i < ch.length; i++) {

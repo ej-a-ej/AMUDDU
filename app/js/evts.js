@@ -54,12 +54,16 @@ const Cards = {
   /* une carte, ou l'annonce d'une organisation reconnue (admise, retirée, mise en pause, rétablie) */
   async take(f) {
     const no = { ok: false }, d = ymd(), R = () => S.get("k2-racines", []), say = async (nom) => { await Cards.refresh(); return { ok: true, msg: clean(nom) }; };
-    if (f.type === "racine") { const r = await KC.verifierRacine(f, Roots.all(), d, FOND); if (!r.ok) return no; S.set("k2-racines", R().filter((x) => x.cle !== r.cle).concat({ nom: r.nom, cle: r.cle, type: r.type, au: r.au, provisoire: !!r.provisoire, fond: FOND })); return say(r.nom); }
-    if (f.type === "retrait") { const r = await KC.verifierRetrait(f, Roots.all(), FOND); if (!r.ok) return no; S.set("k2-retraits", S.get("k2-retraits", []).concat(r.cle)); S.set("k2-racines", R().filter((x) => x.cle !== r.cle)); return say(r.nom); }
-    if (f.type === "suspension") { const r = await KC.verifierSuspension(f, Roots.known(), FOND, d, S.get("k2-levees", {})[(f.suspension || {}).cle] || null); if (!r.ok) return no; S.set("k2-susp", { ...S.get("k2-susp", {}), [r.cle]: r.au }); return say(r.nom); }
-    if (f.type === "levee") { const r = await KC.verifierLevee(f, Roots.all(), FOND, Roots.known(), S.get("k2-susp", {})[(f.levee || {}).cle] || null); if (!r.ok) return no; const s = S.get("k2-susp", {}); delete s[r.cle]; S.set("k2-susp", s); if (!r.parFondateur) S.set("k2-levees", { ...S.get("k2-levees", {}), [r.cle]: r.du || d }); return say(r.nom); }
+    if (f.type === "racine") { /* retirée une fois, retirée pour de bon : son ancienne admission ne la fait pas revenir */ if (S.get("k2-retraits", []).includes((f.racine || {}).cle)) return no; const r = await KC.verifierRacine(f, Roots.all(), d, FOND); if (!r.ok) return no; S.set("k2-racines", R().filter((x) => x.cle !== r.cle).concat({ nom: r.nom, cle: r.cle, type: r.type, au: r.au, provisoire: !!r.provisoire, fond: FOND })); return say(r.nom); }
+    if (f.type === "retrait") { const r = await KC.verifierRetrait(f, Roots.all(), FOND, Roots.known()); if (!r.ok) return no; S.set("k2-retraits", S.get("k2-retraits", []).concat(r.cle)); S.set("k2-racines", R().filter((x) => x.cle !== r.cle)); return say(r.nom); }
+    const cle = (f.suspension || f.levee || {}).cle, vu = String(S.get("k2-susp-du", {})[cle] || ""), note = (q, a) => S.set("k2-susp-du", { ...S.get("k2-susp-du", {}), [q]: a > vu ? a : vu });
+    if (f.type === "suspension") { const r = await KC.verifierSuspension(f, Roots.known(), FOND, d, S.get("k2-levees", {})[cle] || null, vu); if (!r.ok) return no; S.set("k2-susp", { ...S.get("k2-susp", {}), [r.cle]: r.au }); note(r.cle, r.du); return say(r.nom); }
+    /* « L » : ce jour-là, la suspension a été levée ; la carte de suspension du même jour ne revient pas */
+    if (f.type === "levee") { const r = await KC.verifierLevee(f, Roots.all(), FOND, Roots.known(), S.get("k2-susp", {})[cle] || null, vu); if (!r.ok) return no; const s = S.get("k2-susp", {}), le = r.du < d ? r.du : d; delete s[r.cle]; S.set("k2-susp", s); note(r.cle, le + "L"); if (!r.parFondateur) S.set("k2-levees", { ...S.get("k2-levees", {}), [r.cle]: r.du }); return say(r.nom); }
     const k = f.carte; if (!k || typeof k !== "object" || typeof k.emetteur !== "string" || !k.emetteur.trim() || ESSAI.test(k.sig || "") || JSON.stringify(f).length > 60000) return no;
-    const r = await KC.verifier(f, Roots.all(), d), c = { fichier: f, statut: r.statut, via: r.via || null, raison: r.raison || "", ajout: d };
+    const r = await KC.verifier(f, Roots.all(), d), c = { fichier: f, statut: r.statut, via: r.via || null, raison: r.raison || "", ajout: d }, old = Cards.get(Cards.key(c));
+    /* une carte non signée ne prend pas la place d'une carte vérifiée du même nom : on montre la vraie */
+    if (old && r.statut === "non_verifiee" && (await KC.verifier(old.fichier, Roots.all(), d)).statut === "verifiee") return { ok: true, a: "pcard", v: Cards.key(old) };
     Cards.l = Cards.l.filter((x) => !(x && x.fichier && x.fichier.carte && Cards.key(x) === Cards.key(c))).concat(c); if (!Cards.save()) return { ok: false, plein: true }; return { ok: true, a: "pcard", v: Cards.key(c) };
   }
 };
@@ -68,7 +72,7 @@ const net1 = (x) => x.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200e\u200f\u20
 
 /* ---------- mes événements ---------- */
 const Evts = {
-  l: liste("k2-evts").filter((x) => x && typeof x.id === "string" && DAY.test(x.d)), save: () => S.set("k2-evts", Evts.l), get: (id) => Evts.l.find((x) => x.id === id), name: (x) => x.n || (EK[x.k] ? ekName(x.k) : ""), col: (x) => EK[x.k] ? EK[x.k][1] : COL.blue, ic: (x) => EK[x.k] ? EK[x.k][0] : "calendar-star",
+  l: propre(liste("k2-evts")).filter((x) => x && typeof x.id === "string" && DAY.test(x.d) && (!x.h || HOUR.test(x.h))), save: () => S.set("k2-evts", Evts.l), get: (id) => Evts.l.find((x) => x.id === id), name: (x) => x.n || (EK[x.k] ? ekName(x.k) : ""), col: (x) => EK[x.k] ? EK[x.k][1] : COL.blue, ic: (x) => EK[x.k] ? EK[x.k][0] : "calendar-star",
   pos: (x) => { const [a, b] = String(x.g || "").split(",").map(Number); return a && b && Math.abs(a) <= 90 && Math.abs(b) <= 180 ? { lat: a, lon: b } : null; },
   /* reçu de quelqu'un : seulement ce qu'on attend, à la bonne taille */
   read(o) {

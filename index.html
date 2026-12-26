@@ -4151,6 +4151,56 @@ const KC = (() => {
 if (typeof module !== 'undefined') module.exports = KC;
 
 </script>
+<script id="qr-lib">
+"use strict";
+/* AMUDDU : fabrique un QR code sur le téléphone, sans réseau (ISO 18004, octets, correction M puis L). QR.make(texte) → { n, on(x, y), v } ou null si le texte est trop long. © E.J.A. */
+const QR = (() => {
+  /* octets de correction par bloc, et nombre de blocs, de la version 1 à la version 40 */
+  const EC = { M: [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28], L: [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30] };
+  const BL = { M: [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49], L: [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25] };
+  /* corps à 256 éléments */
+  const E = new Uint8Array(512), G = new Uint8Array(256); for (let i = 0, x = 1; i < 255; i++) { E[i] = E[i + 255] = x; G[x] = i; x <<= 1; if (x & 256) x ^= 0x11D; }
+  const mul = (a, b) => a && b ? E[G[a] + G[b]] : 0;
+  const gen = (n) => { let p = [1]; for (let i = 0; i < n; i++) { const q = p.concat(0); for (let j = 0; j < p.length; j++) q[j + 1] ^= mul(p[j], E[i]); p = q; } return p.slice(1); };
+  const rest = (d, g) => { const r = new Uint8Array(g.length); for (const b of d) { const f = b ^ r[0]; r.copyWithin(0, 1); r[g.length - 1] = 0; for (let i = 0; i < g.length; i++) r[i] ^= mul(g[i], f); } return r; };
+  const raw = (v) => { let r = (16 * v + 128) * v + 64; if (v > 1) { const n = (v / 7 | 0) + 2; r -= (25 * n - 10) * n - 55; if (v > 6) r -= 36; } return r; };
+  const room = (v, k) => (raw(v) >> 3) - EC[k][v - 1] * BL[k][v - 1];
+  const marks = (v) => { if (v < 2) return []; const n = (v / 7 | 0) + 2, s = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, a = [6]; for (let p = v * 4 + 10; a.length < n; p -= s) a.splice(1, 0, p); return a; };
+  function build(d, v, k) {
+    /* octets utiles, coupés en blocs, chacun avec sa correction, puis entrelacés */
+    const nb = BL[k][v - 1], ne = EC[k][v - 1], all = raw(v) >> 3, court = nb - all % nb, len = (all / nb | 0) - ne, g = gen(ne), B = []; let i = 0;
+    for (let b = 0; b < nb; b++) { const x = d.slice(i, i += len + (b < court ? 0 : 1)); B.push([x, rest(x, g)]); }
+    const out = []; for (let j = 0; j <= len; j++) for (const [x] of B) if (j < x.length) out.push(x[j]); for (let j = 0; j < ne; j++) for (const [, x] of B) out.push(x[j]);
+    /* dessin : f garde ce qui ne se masque pas */
+    const n = v * 4 + 17, m = new Uint8Array(n * n), f = new Uint8Array(n * n), put = (x, y, on) => { if (x >= 0 && y >= 0 && x < n && y < n) { m[y * n + x] = on ? 1 : 0; f[y * n + x] = 1; } };
+    for (let t = 0; t < n; t++) { put(6, t, !(t & 1)); put(t, 6, !(t & 1)); }
+    for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const r = Math.max(Math.abs(x), Math.abs(y)); put(cx + x, cy + y, r !== 2 && r !== 4); }
+    const a = marks(v), z = a.length - 1; a.forEach((cx, p) => a.forEach((cy, q) => { if (p === 0 && q === 0 || p === 0 && q === z || p === z && q === 0) return; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) put(cx + x, cy + y, Math.max(Math.abs(x), Math.abs(y)) !== 1); }));
+    const fmt = (mask) => { const w = (k === "L" ? 1 : 0) << 3 | mask; let r = w; for (let t = 0; t < 10; t++) r = r << 1 ^ (r >> 9) * 0x537; const b = (w << 10 | r) ^ 0x5412, on = (t) => b >> t & 1; for (let t = 0; t < 6; t++) put(8, t, on(t)); put(8, 7, on(6)); put(8, 8, on(7)); put(7, 8, on(8)); for (let t = 9; t < 15; t++) put(14 - t, 8, on(t)); for (let t = 0; t < 8; t++) put(n - 1 - t, 8, on(t)); for (let t = 8; t < 15; t++) put(8, n - 15 + t, on(t)); put(8, n - 8, 1); };
+    fmt(0); if (v > 6) { let r = v; for (let t = 0; t < 12; t++) r = r << 1 ^ (r >> 11) * 0x1F25; const b = v << 12 | r; for (let t = 0; t < 18; t++) { const x = n - 11 + t % 3, y = t / 3 | 0; put(x, y, b >> t & 1); put(y, x, b >> t & 1); } }
+    let p = 0; for (let r = n - 1; r > 0; r -= 2) { if (r === 6) r = 5; for (let t = 0; t < n; t++) for (let c = 0; c < 2; c++) { const x = r - c, y = (r + 1 & 2) ? t : n - 1 - t, o = y * n + x; if (!f[o] && p < out.length * 8) { m[o] = out[p >> 3] >> (7 - (p & 7)) & 1; p++; } } }
+    /* le masque qui se lit le mieux */
+    const MK = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x) => x % 3, (x, y) => (x + y) % 3, (x, y) => ((x / 3 | 0) + (y / 2 | 0)) % 2, (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2];
+    const flip = (q) => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!f[y * n + x] && !MK[q](x, y)) m[y * n + x] ^= 1; };
+    const cost = () => {
+      let s = 0, noir = 0; const line = (at) => { let c = -1, l = 0, h = 0; for (let t = 0; t < n; t++) { const b = at(t); if (b === c) { l++; if (l === 5) s += 3; else if (l > 5) s++; } else { c = b; l = 1; } h = (h << 1 | b) & 0x7FF; if (t > 9 && (h === 0x5D0 || h === 0x05D)) s += 40; } };
+      for (let y = 0; y < n; y++) { line((t) => m[y * n + t]); line((t) => m[t * n + y]); }
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const b = m[y * n + x]; noir += b; if (x && y && b === m[y * n + x - 1] && b === m[(y - 1) * n + x] && b === m[(y - 1) * n + x - 1]) s += 3; }
+      return s + Math.floor(Math.abs(noir * 20 - n * n * 10) / (n * n)) * 10;
+    };
+    let best = 0, low = Infinity; for (let q = 0; q < 8; q++) { flip(q); fmt(q); const s = cost(); if (s < low) { low = s; best = q; } flip(q); } flip(best); fmt(best);
+    return { n, v, k, on: (x, y) => m[y * n + x] === 1 };
+  }
+  return {
+    make(text, max = 40) {
+      const u = new TextEncoder().encode(text), need = (v) => Math.ceil((4 + (v < 10 ? 8 : 16) + u.length * 8) / 8);
+      const fit = (k) => { for (let v = 1; v <= max; v++) if (need(v) <= room(v, k)) return v; return 0; }, m = fit("M"), k = m && m < 15 ? "M" : "L", v = k === "M" ? m : fit("L"); if (!v) return null;
+      const bits = [], add = (x, n) => { for (let i = n - 1; i >= 0; i--) bits.push(x >> i & 1); }; add(4, 4); add(u.length, v < 10 ? 8 : 16); u.forEach((b) => add(b, 8)); const cap = room(v, k) * 8; add(0, Math.min(4, cap - bits.length)); while (bits.length % 8) bits.push(0);
+      const d = []; for (let i = 0; i < bits.length; i += 8) d.push(bits.slice(i, i + 8).reduce((a, b) => a << 1 | b, 0)); for (let p = 0xEC; d.length < cap / 8; p ^= 0xFD) d.push(p); return build(d, v, k);
+    }
+  };
+})();
+</script>
 <script id="k2-layer">
 "use strict";
 (function(){
@@ -4669,6 +4719,7 @@ async function addCarteText(txt){
   if (txt.includes("#K1.")) txt = txt.slice(txt.indexOf("#K1.") + 1);
   let f = null;
   try { f = txt.startsWith("K1.") ? await KC.deballer(txt) : KC.lireCarte(txt); } catch(e){ f = null; }
+  if (f && f.type === "evenement") return evRecevoir(f.evenement);
   if (f && f.type === "racine"){
     /* retirée une fois, retirée pour de bon : son ancienne admission ne la fait pas revenir */
     if (S.get("k2-retraits", []).includes((f.racine || {}).cle)){ alert(T("rootBad") + "cette organisation a été retirée"); return false; }
@@ -4786,12 +4837,12 @@ function addDialog(){
   $("#k2AddFileBtn", w).addEventListener("click", ()=>$("#k2AddFile", w).click());
   $("#k2AddFile", w).addEventListener("change", (e)=>{ const f = e.target.files[0]; if (!f) return; if (f.size > 1000000) return msg(T("bad")); const r = new FileReader(); r.onload = () => { $("#k2AddTxt", w).value = r.result; }; r.readAsText(f); });
   w.querySelectorAll("[data-demo]").forEach((b)=>b.addEventListener("click", ()=>{ $("#k2AddTxt", w).value = DEMO_QR[b.dataset.demo]; }));
-  $("#k2QrBtn", w).addEventListener("click", ()=>qrStart(w, (txt)=>{ $("#k2AddTxt", w).value = txt; addCarteText(txt).then((r)=>{ if (r){ w._resolveWith(true); alert(r); } else msg(T("bad")); }); }));
+  $("#k2QrBtn", w).addEventListener("click", ()=>qrStart(w, (txt)=>{ $("#k2AddTxt", w).value = txt; addCarteText(txt).then((r)=>{ if (r){ w._resolveWith(true); alert(r); } else if (r !== null) msg(T("bad")); }); }));
   $("#k2QrStop", w).addEventListener("click", ()=>qrStop(w));
   new MutationObserver(()=>{ if (!document.body.contains(w)) qrStop(w); }).observe(document.body, { childList: true });
   w.querySelector("[data-k2=yes]").addEventListener("click", (e)=>{
     e.stopPropagation();
-    addCarteText($("#k2AddTxt", w).value).then((r)=>{ if (r){ w._resolveWith(true); } else msg(T("bad")); });
+    addCarteText($("#k2AddTxt", w).value).then((r)=>{ if (r){ w._resolveWith(true); } else if (r !== null) msg(T("bad")); });
   }, true);
   return p;
 }
@@ -4803,6 +4854,7 @@ async function checkHash(){
   try {
     const txt = location.hash.slice(1); let f = null;
     try { f = await KC.deballer(txt); } catch(e){}
+    if (f && f.type === "evenement"){ try { history.replaceState(null, "", location.pathname + location.search); } catch(e){} if (await addCarteText(txt)){ if (ONG()) sPage("evts"); else openPillar("evts", true); } return; }
     const a = f && (f.retrait || f.suspension || f.levee), qui = f && ((f.carte && f.carte.emetteur) || (f.racine && f.racine.nom) || (a && (rootsKnown().find((r)=>r.cle === a.cle) || {}).nom)) || "", ok = await kModal({ title: T("addT"), text: typeof qui === "string" ? qui.slice(0, 80) : "", ok: T("addOk"), okClass: "k2-btn-ok", neutral: true });
     try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
     if (!ok) return;
@@ -4837,6 +4889,71 @@ function renderPartners(){
       `</div></div>`;
   }).join("");
 }
+
+/* ---------- événements que l'on se passe de main en main, par QR code, sans réseau ----------
+   Même format que l'app rangée dans app/ (js/evts.js) : un code fait chez l'une s'ouvre chez l'autre.
+   Dans le téléphone, même tiroir aussi (k2-evts). Ne pas changer le nom d'un champ d'un seul côté. */
+/* genres, dans l'ordre du format. Textes, par langue : 0-11 genres, 12 prudence, 13 viser, 14 créer, 15 lieu, 16 date, 17 heure, 18 nom, 19 notes, 20 à venir, 21 passés, 22 aujourd'hui, 23 tout le monde peut lire */
+const EVK = ["🍽️","🎉","🎵","🎭","⚽","📚","👥","🔭","🧺","🎈","📅","🤝"], EVX = {"am":["ምግብ","በዓል","ኮንሰርት","ትዕይንት","ስፖርት","ትምህርት","ስብሰባ","ጉብኝት","ገበያ","ልጆች","ቀጠሮዎች","እርዳታ","AMUDDU ይህን ማን እንደጻፈው አያውቅም። ከመሄድዎ በፊት ያረጋግጡ።","የሌላውን ስልክ ካሜራ ወደዚህ ኮድ ያዙሩ።","ዝግጅት ይፍጠሩ","ቦታ","ቀን","ሰዓት","ስም","ማስታወሻዎች","የሚመጡ","ያለፉ","ዛሬ","ይህ ኮድ ያለው ሰው ሁሉንም ማንበብ ይችላል፦ የግል ነገር አይጻፉበት። ኔትወርክ ከሌለ ሌላው ሰው AMUDDUን ከፍቶ በ«{n}» ይቃኘዋል።"],"ar":["وجبة","احتفال","حفل موسيقي","عرض","رياضة","درس","اجتماع","زيارة","سوق","أطفال","المواعيد","مساعدة","لا يعرف AMUDDU من كتب هذا. تحقّق قبل أن تذهب.","وجّه كاميرا الهاتف الآخر نحو هذا الرمز.","إنشاء فعالية","المكان","التاريخ","الوقت","الاسم","ملاحظات","القادمة","السابقة","اليوم","كل من لديه هذا الرمز يستطيع قراءة كل شيء: لا تكتب فيه شيئًا خاصًا. بدون شبكة، يفتح الشخص الآخر AMUDDU ويمسحه عبر «{n}»."],"de":["Essen","Fest","Konzert","Vorstellung","Sport","Kurs","Treffen","Besichtigung","Markt","Kinder","Termine","Hilfe","AMUDDU weiß nicht, wer das geschrieben hat. Prüfen Sie es, bevor Sie hingehen.","Richten Sie die Kamera des anderen Telefons auf diesen Code.","Event erstellen","Ort","Datum","Uhrzeit","Name","Notizen","Demnächst","Vergangen","Heute","Wer diesen Code hat, kann alles lesen: Schreiben Sie nichts Privates hinein. Ohne Netz öffnet die andere Person AMUDDU und scannt ihn mit „{n}“."],"en":["Meal","Party","Concert","Show","Sport","Class","Meeting","Visit","Market","Children","Appointments","Help","AMUDDU does not know who wrote this. Check before you go.","Point the other phone’s camera at this code.","Create an event","Place","Date","Time","Name","Notes","Coming up","Past","Today","Anyone who has this code can read everything: put nothing private in it. Without a network, the other person opens AMUDDU and scans it with “{n}”."],"es":["Comida","Fiesta","Concierto","Espectáculo","Deporte","Clase","Reunión","Visita","Mercado","Niños","Citas","Ayuda","AMUDDU no sabe quién ha escrito esto. Compruébelo antes de ir.","Apunte a este código con la cámara del otro teléfono.","Crear un evento","Lugar","Fecha","Hora","Nombre","Notas","Próximos","Pasados","Hoy","Cualquiera que tenga este código puede leerlo todo: no ponga nada privado. Sin red, la otra persona abre AMUDDU y lo escanea con «{n}»."],"fa":["غذا","جشن","کنسرت","نمایش","ورزش","کلاس","جلسه","بازدید","بازار","کودکان","قرارها","کمک","AMUDDU نمی‌داند چه کسی این را نوشته است. پیش از رفتن بررسی کنید.","دوربین تلفن دیگر را به سمت این کد بگیرید.","ساختن رویداد","مکان","تاریخ","ساعت","نام","یادداشت‌ها","پیش رو","گذشته","امروز","هر کس این کد را داشته باشد همه چیز را می‌خواند: چیز خصوصی در آن ننویسید. بدون شبکه، طرف مقابل AMUDDU را باز می‌کند و با «{n}» اسکن می‌کند."],"fr":["Repas","Fête","Concert","Spectacle","Sport","Cours","Réunion","Visite","Marché","Enfants","Rendez-vous","Aide","AMUDDU ne sait pas qui a écrit ceci. Vérifiez avant d’y aller.","Faites viser ce code par l’appareil photo de l’autre téléphone.","Créer un événement","Lieu","Date","Heure","Nom","Notes","À venir","Passés","Aujourd’hui","Toute personne qui a ce code peut tout lire : n’y mettez rien de privé. Sans réseau, l’autre personne ouvre AMUDDU et le scanne avec « {n} »."],"ja":["食事会","お祭り","コンサート","公演","スポーツ","教室","集まり","見学","市場","子ども","予約","助け","誰が書いたものか、AMUDDUにはわかりません。行く前に確認してください。","もう一台のスマホのカメラを、このコードに向けてください。","イベントを作る","場所","日付","時刻","名前","メモ","これから","終了","今日","このコードを持つ人は誰でも内容をすべて読めます。個人的なことは書かないでください。通信がないときは、相手が AMUDDU を開き「{n}」で読み取ります。"],"pt":["Refeição","Festa","Show","Espetáculo","Esporte","Aula","Reunião","Visita","Feira","Crianças","Consultas","Ajuda","O AMUDDU não sabe quem escreveu isto. Confira antes de ir.","Aponte a câmera do outro telefone para este código.","Criar um evento","Local","Data","Hora","Nome","Notas","Próximos","Passados","Hoje","Qualquer pessoa com este código pode ler tudo: não coloque nada privado. Sem rede, a outra pessoa abre o AMUDDU e o escaneia com “{n}”."],"ru":["Еда","Праздник","Концерт","Спектакль","Спорт","Занятие","Встреча","Экскурсия","Рынок","Дети","Визиты к врачу","Помощь","AMUDDU не знает, кто это написал. Проверьте, прежде чем идти.","Наведите камеру другого телефона на этот код.","Создать событие","Место","Дата","Время","Имя","Заметки","Скоро","Прошедшие","Сегодня","Любой, у кого есть этот код, может всё прочитать: не пишите ничего личного. Без сети другой человек открывает AMUDDU и сканирует его через «{n}»."],"sw":["Chakula","Sherehe","Muziki","Onyesho","Michezo","Darasa","Mkutano","Ziara","Soko","Watoto","Miadi","Msaada","AMUDDU haijui nani aliandika haya. Hakikisha kabla ya kwenda.","Elekeza kamera ya simu nyingine kwenye msimbo huu.","Tengeneza tukio","Mahali","Tarehe","Saa","Jina","Maelezo mafupi","Yajayo","Yaliyopita","Leo","Yeyote mwenye msimbo huu anaweza kusoma kila kitu: usiandike jambo la siri. Bila mtandao, mtu mwingine afungue AMUDDU na auchanganue kwa \"{n}\"."],"tr":["Yemek","Kutlama","Konser","Gösteri","Spor","Ders","Toplantı","Gezi","Pazar","Çocuklar","Randevular","Yardım","AMUDDU bunu kimin yazdığını bilmiyor. Gitmeden önce kontrol edin.","Diğer telefonun kamerasını bu koda doğrultun.","Etkinlik oluştur","Yer","Tarih","Saat","Ad","Notlar","Yaklaşan","Geçmiş","Bugün","Bu kodu alan herkes her şeyi okuyabilir: özel bir şey yazmayın. Ağ yoksa karşınızdaki kişi AMUDDU’yu açıp «{n}» ile tarar."],"ur":["کھانا","جشن","کنسرٹ","شو","کھیل","کلاس","میٹنگ","سیر","بازار","بچے","ملاقاتیں","مدد","AMUDDU نہیں جانتا کہ یہ کس نے لکھا ہے۔ جانے سے پہلے تصدیق کریں۔","دوسرے فون کا کیمرہ اس کوڈ کی طرف کریں۔","تقریب بنائیں","جگہ","تاریخ","وقت","نام","نوٹس","آنے والی","گزری ہوئی","آج","جس کے پاس یہ کوڈ ہو وہ سب کچھ پڑھ سکتا ہے: اس میں کوئی نجی بات نہ لکھیں۔ نیٹ ورک کے بغیر، دوسرا شخص AMUDDU کھول کر «{n}» سے اسکین کرے۔"],"zh":["聚餐","庆祝","音乐会","演出","体育","课程","会议","参观","集市","儿童","预约","求助","AMUDDU 不知道这是谁写的。出发前请先核实。","请用另一部手机的相机对准此码。","创建活动","地点","日期","时间","姓名","备注","即将开始","已结束","今天","拿到此码的人都能看到全部内容：请不要写私人信息。没有网络时，请对方打开 AMUDDU，用“{n}”扫描。"]};
+const evX = (i, n) => String((EVX[L()] || EVX.en)[i]).replace("{n}", n ?? "");
+const EV_J = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, EV_H = /^([01]\d|2[0-3]):[0-5]\d$/;
+/* les signes invisibles qui retournent un texte ne passent pas : un nom ne doit pas pouvoir se déguiser */
+const evNet = (x, n) => typeof x === "string" ? x.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, n) : "";
+const evPos = (g) => { const [a, b] = String(g || "").split(",").map(Number); return a && b && Math.abs(a) <= 90 && Math.abs(b) <= 180 ? [a, b] : null; };
+/* reçu de quelqu'un : seulement ce qu'on attend, à la bonne taille */
+function evLire(o){
+  if (!o || typeof o !== "object") return null;
+  const k = Number.isInteger(o.k) && EVK[o.k] ? o.k : -1, n = evNet(o.n, 60), d = evNet(o.d, 10), h = evNet(o.h, 5), g = evNet(o.g, 30); if (!EV_J.test(d) || (k < 0 && !n)) return null;
+  return { id: evNet(o.id, 24).replace(/[^\w-]/g, "") || Math.random().toString(36).slice(2, 9), k, n, d, h: EV_H.test(h) ? h : "", p: evNet(o.p, 90), g: evPos(g) ? g : "", t: evNet(o.t, 160), l: /^[a-z]{2,3}(-[a-z]{2,8})?$/.test(o.l) ? o.l : "" };
+}
+const evTous = () => { const x = S.get("k2-evts", []); return (Array.isArray(x) ? x : []).filter((e)=>evLire(e)).sort((a, b)=>(a.d + (a.h || "99")).localeCompare(b.d + (b.h || "99"))); };
+const evNom = (x) => x.n || evX(x.k);
+const evQuand = (x) => { let j = x.d; try { j = new Intl.DateTimeFormat(L() + "-u-ca-gregory", { weekday: "long", day: "numeric", month: "long" }).format(new Date(x.d + "T12:00")); } catch(e){} return (x.d === today() ? evX(22) + " · " : "") + j + (x.h ? " · " + x.h : ""); };
+const evLigne = (x) => `<div class="k2-box" style="text-align:start"><div style="display:flex;gap:12px;align-items:flex-start"><span style="font-size:34px;line-height:1" aria-hidden="true">${EVK[x.k] || "📌"}</span><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b dir="auto" style="font-size:19px;display:block">${E(evNom(x))}</b><span style="display:block;margin-top:2px;font-weight:700">${E(evQuand(x))}</span>${x.p ? `<span dir="auto" style="display:block">📍 ${E(x.p)}</span>` : ""}${x.t ? `<span dir="auto" style="display:block;margin-top:4px">${E(x.t)}</span>` : ""}${x.r ? `<small class="notice" style="display:block;margin-top:4px">⚠️ ${E(evX(12))}</small>` : ""}</div></div>
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="secondary" data-evqr="${E(x.id)}" style="flex:1">📲 QR code</button>${evPos(x.g) ? `<a class="secondary" style="text-decoration:none;padding:10px 14px;border-radius:10px" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${evPos(x.g)[0]}&mlon=${evPos(x.g)[1]}#map=17/${evPos(x.g).join("/")}">🧭</a>` : ""}<button type="button" class="del" data-evdel="${E(x.id)}" aria-label="✕ ${E(evNom(x))}">✕</button></div></div>`;
+function evHtml(){
+  const t = evTous(), n = t.filter((x)=>x.d >= today()), o = t.filter((x)=>x.d < today()).reverse();
+  return `<button type="button" class="secondary full" data-evnew style="margin:0 0 10px">＋ ${E(evX(14))}</button>` + (n.length ? `<h3 style="margin:8px 0">${E(evX(20))}</h3>` + n.map(evLigne).join("") : "") + (o.length ? `<details style="margin:8px 0"><summary>${E(evX(21))}</summary>${o.map(evLigne).join("")}</details>` : "");
+}
+const evBox = document.createElement("div"); evBox.id = "k2-evts"; cats.before(evBox);
+function evDessine(){ evBox.innerHTML = evHtml(); if (ONG()) paintSimple(); }
+function evClic(e){
+  const b = e.target.closest("[data-evnew],[data-evqr],[data-evdel]"); if (!b) return false; const d = b.dataset;
+  if ("evnew" in d) evCreer(); else { const x = evTous().find((y)=>y.id === (d.evqr || d.evdel)); if (x) d.evqr ? evMontrer(x) : evOter(x); }
+  return true;
+}
+evBox.addEventListener("click", evClic); evBox.innerHTML = evHtml();
+async function evOter(x){ if (!(await kModal({ title: evNom(x), text: evQuand(x), ok: T("del") }))) return; S.set("k2-evts", evTous().filter((y)=>y.id !== x.id)); evDessine(); }
+function evCreer(){
+  const f = (id, i, c) => `<label for="${id}" style="display:block;margin-top:10px">${E(evX(i))}</label>${c}`, st = 'style="width:100%"';
+  const p = kModal({ title: evX(14), ok: T("addOk"), okClass: "k2-btn-ok", neutral: true, extra: `<select id="evK" ${st} aria-label="${E(evX(14))}"><option value="-1">…</option>${EVK.map((k, i)=>`<option value="${i}">${k} ${E(evX(i))}</option>`).join("")}</select>` +
+    f("evN", 18, `<input id="evN" maxlength="60" dir="auto" ${st}>`) + `<div style="display:flex;gap:8px"><div style="flex:1;min-width:0">${f("evD", 16, `<input id="evD" type="date" value="${today()}" ${st}>`)}</div><div style="flex:1;min-width:0">${f("evHr", 17, `<input id="evHr" type="time" ${st}>`)}</div></div>` +
+    f("evP", 15, `<input id="evP" maxlength="90" dir="auto" ${st}>`) + f("evT", 19, `<textarea id="evT" maxlength="160" rows="2" dir="auto" ${st}></textarea>`) });
+  const w = [...document.querySelectorAll(".k2-modal-wrap")].pop(), v = (i) => $("#" + i, w).value;
+  w.querySelector("[data-k2=yes]").addEventListener("click", (e)=>{
+    const x = evLire({ k: +v("evK"), n: v("evN"), d: v("evD"), h: v("evHr"), p: v("evP"), t: v("evT"), l: L() });
+    if (!x){ e.stopPropagation(); return $(EV_J.test(v("evD")) ? "#evN" : "#evD", w).focus(); }
+    w._val = x;
+  }, true);
+  p.then((x)=>{ if (!x || !x.id) return; if (S.set("k2-evts", evTous().concat(x)) === false) return; evDessine(); evMontrer(x); });
+}
+const evAdresse = async (x) => { const e = { v: 1, id: x.id, d: x.d }; ["k","n","h","p","g","t","l"].forEach((k)=>{ if (x[k] !== "" && x[k] !== undefined && x[k] !== -1) e[k] = x[k]; }); return "https://ej-a-ej.github.io/AMUDDU/#" + await KC.emballer({ kairos: 1, type: "evenement", evenement: e }); };
+async function evMontrer(brut){
+  const x = evLire(brut), u = await evAdresse(x), q = QR.make(u, 22); if (!q) return alert(T("bad"));
+  let d = ""; for (let y = 0; y < q.n; y++) for (let i = 0; i < q.n; i++) if (q.on(i, y)){ let l = 1; while (i + l < q.n && q.on(i + l, y)) l++; d += `M${i + 4} ${y + 4}h${l}v1h-${l}z`; i += l; }
+  const c = q.n + 8; kModal({ title: evNom(x) + " · " + evQuand(x), text: evX(13), neutral: true, ok: navigator.share ? "🔗" : "", okClass: "k2-btn-ok", extra: `<svg viewBox="0 0 ${c} ${c}" role="img" aria-label="QR code" shape-rendering="crispEdges" style="display:block;width:100%;max-width:360px;margin:8px auto;border-radius:12px"><rect width="${c}" height="${c}" fill="#fff"/><path d="${d}" fill="#000"/></svg><p class="notice">${E(evX(23, T("add")))}</p>` })
+    .then((ok)=>{ if (ok) navigator.share({ title: evNom(x), text: [evNom(x), evQuand(x), x.p].filter(Boolean).join("\n") + "\n\n" + u }).catch(()=>{}); });
+  const m = [...document.querySelectorAll(".k2-modal-wrap")].pop(), b = m && m.querySelector(".k2-btn-cancel"), z = m && m.querySelector("[data-k2=yes]"); if (b) b.textContent = "OK"; if (z) z.setAttribute("aria-label", "🔗 " + evNom(x));
+}
+/* reçu : on montre d'abord ce que c'est, et rien n'entre sans l'accord de la personne. Rend null si elle dit non */
+async function evRecevoir(o){
+  const x = evLire(o); if (!x){ alert(T("bad")); return null; }
+  const t = evTous(), a = t.find((y)=>y.id === x.id); if (a && !a.r) return "✓ " + evNom(a);
+  if (!(await kModal({ title: (EVK[x.k] || "📌") + " " + evNom(x), text: [evQuand(x), x.p, x.t].filter(Boolean).join(" · "), ok: T("addOk"), okClass: "k2-btn-ok", neutral: true, extra: `<p class="notice">⚠️ ${E(evX(12))}</p>` }))) return null;
+  if (S.set("k2-evts", evTous().filter((y)=>y.id !== x.id).concat({ ...x, r: today() })) === false) return null;
+  RECU = true; evDessine(); return "✓ " + evNom(x);
+}
+let RECU = false;
 
 /* ---------- Mon espace ---------- */
 let MOI = S.get("k2-moi", { prenom:"", allergie:"", traitement:"", groupe:"" });
@@ -5183,6 +5300,7 @@ const PIC = {
   bien: pic('<path d="M24 41S6 30.500 6 18.500A9.500 9.500 0 0 1 24 14a9.500 9.500 0 0 1 18 4.500C42 30.500 24 41 24 41z"/><path d="M16.500 23.500l5.500 5.500 10-10.500"/>'),
   soins: pic('<path d="M24 45S8 31 8 19.500a16 16 0 0 1 32 0C40 31 24 45 24 45z"/><path d="M24 12.500v14M17 19.500h14"/>'),
   dossiers: pic('<path d="M5 14a4 4 0 0 1 4-4h9l5 6h16a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><circle cx="17" cy="26" r="3"/><path d="M11 34a6 6 0 0 1 12 0M29 26h8M29 32h8"/>'),
+  evts: pic('<rect x="8" y="11" width="32" height="29" rx="5"/><path d="M8 20h32M17 7v8M31 7v8M17 28h.01M24 28h.01M31 28h.01M17 34h.01M24 34h.01"/>'),
   cons: pic('<rect x="9" y="8" width="30" height="36" rx="5"/><path d="M18 8a6 6 0 0 1 12 0"/><path d="M15.500 21l3 3 5-6M29 22h4M15.500 33l3 3 5-6M29 34h4"/>'),
   simple: '<svg viewBox="0 0 200 128" aria-hidden="true"><rect x="2" y="2" width="196" height="34" rx="9" fill="#b32d2d"/><rect x="2" y="44" width="94" height="38" rx="9" fill="#2a4f7a"/><rect x="104" y="44" width="94" height="38" rx="9" fill="#7a3d6c"/><rect x="2" y="90" width="94" height="36" rx="9" fill="#a8571a"/><rect x="104" y="90" width="94" height="36" rx="9" fill="#2e7d32"/></svg>',
   plein: '<svg viewBox="0 0 200 128" aria-hidden="true"><g fill="#2d6a52"><rect x="2" y="2" width="44" height="14" rx="7"/></g><rect x="52" y="2" width="58" height="14" rx="7" fill="#a8571a"/><rect x="116" y="2" width="38" height="14" rx="7" fill="#7a3d6c"/><rect x="160" y="2" width="38" height="14" rx="7" fill="#b32d2d"/><g fill="#8c9a91"><rect x="2" y="28" width="94" height="8" rx="4"/><rect x="2" y="42" width="78" height="8" rx="4"/><rect x="2" y="62" width="94" height="26" rx="6" opacity=".45"/><rect x="2" y="96" width="60" height="8" rx="4"/><rect x="2" y="110" width="88" height="8" rx="4"/><rect x="104" y="28" width="94" height="8" rx="4"/><rect x="104" y="42" width="66" height="8" rx="4"/><rect x="104" y="56" width="86" height="8" rx="4"/><rect x="104" y="76" width="94" height="26" rx="6" opacity=".45"/><rect x="104" y="110" width="72" height="8" rx="4"/></g></svg>'
@@ -5204,6 +5322,7 @@ const SPAGES = {
   soins: () => haut(T("careT")),
   bien: () => haut(T("okBtn").replace("💚 ", "")) + (S.get("mt-sos-nums", []).length ? "" : `<button type="button" class="k2-go" data-s="sos" data-regle>${E(T("sosEdit"))}</button>`),
   dossiers: () => haut(T("dossiers")) + `<button type="button" class="secondary full" data-sedit style="margin:0 0 12px">${document.body.classList.contains("k2-edit") ? "✓ OK" : "✏️ " + E(T("edit"))}</button>`,
+  evts: () => haut(N(1)) + evHtml(),
   cons: () => haut(T("ongCons")) + vives().map((c, i)=>{ const k = carteVue(c);
     return `<div class="k2-box"><h2 dir="auto">${E(k.emetteur)}</h2><p class="notice">${E(etatCarte(c))} · ${E(T("until"))} ${E(k.fin)}</p>` +
       (k.consignes.length ? `<ul class="k2-lines">${k.consignes.map((x)=>`<li dir="auto">${E(x)}</li>`).join("")}</ul>` : "") +
@@ -5227,8 +5346,9 @@ const SPAGES = {
 function sAccueil(){
   return `<h1 class="k2-vh" tabindex="-1">${E(T("simpT"))}</h1><div class="k2-g"><button type="button" class="k2-b w sos" data-s="sos">SOS</button>` +
     (vives().length ? big("cons", "#8a5a00", T("consignes"), " w wide") : "") +
+    (evTous().some((x)=>x.d >= today()) ? big("evts", "#3f4a94", N(1), " w wide") : "") +
     big("perdu", "#2a4f7a", N(7)) + big("mal", "#7a3d6c", N(3)) + big("libre", "#a8571a", N(8).replace("✍ ", "")) + big("bien", "#2e7d32", T("okBtn").replace("💚 ", "")) + big("soins", "#0b6470", T("careT")) + big("dossiers", "#55606e", T("dossiers")) +
-    `</div><div class="k2-sfoot"><button type="button" class="secondary" data-sadd>${E(T("add"))}</button><button type="button" class="secondary" data-squit>${E(T("simpQuit"))}</button></div>`;
+    `</div><div class="k2-sfoot"><button type="button" class="secondary" data-sadd>${E(T("add"))}</button><button type="button" class="secondary" data-spasser>${E(T("passer"))}</button><button type="button" class="secondary" data-squit>${E(T("simpQuit"))}</button></div>`;
 }
 function paintSimple(bouge){
   simpBtn.innerHTML = PIC.simple + `<span>${E(T("simpT"))}</span>`; simpBtn.title = T("simpT"); simpBtn.setAttribute("aria-label", T("simpT"));
@@ -5253,7 +5373,9 @@ sBox.addEventListener("click", (e)=>{
   if (d.s) return sPage(d.s, "regle" in d);
   if ("shome" in d) return sRetour();
   if ("squit" in d) return setOng(false);
-  if ("sadd" in d) return addDialog().then((ok)=>{ if (ok && vives().length) sPage("cons"); });
+  if (evClic(e)) return;
+  if ("spasser" in d) return passerAmuddu();
+  if ("sadd" in d){ RECU = false; return addDialog().then((ok)=>{ if (ok && RECU) sPage("evts"); else if (ok && vives().length) sPage("cons"); }); }
   if ("sedit" in d){ document.body.classList.toggle("k2-edit"); renderFolders(); return paintSimple(); }
   if (d.lost){ S.set("k2-lost-what", +d.lost); renderLost(); return showBig(); }
   if (d.saddr){ prendAdresse(d.saddr); renderLost(); return paintSimple(); }
@@ -5316,7 +5438,7 @@ function paintTexts(){
   syncOther();
   try { Object.keys(I18N).forEach((l)=>{ const n = NAMES[l]; if (n) I18N[l]["phrase.title"] = n[3]; }); } catch(e){}
   const h = $("#comm .card h2[data-i18n='phrase.title']"); if (h) h.textContent = N(3);
-  renderDisc(); renderCats(); renderWallet(); renderPartners(); renderEspace(); renderLost(); paintNav(); paintTheme(); paintSimple();
+  renderDisc(); renderCats(); evBox.innerHTML = evHtml(); renderWallet(); renderPartners(); renderEspace(); renderLost(); paintNav(); paintTheme(); paintSimple();
   const dc = $("#docClose"); if (dc) dc.textContent = "✕ " + __o("Fermer", "Close", L());
 }
 langSel?.addEventListener("change", ()=>setTimeout(paintTexts, 0));

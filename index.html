@@ -548,7 +548,8 @@ try {
 } catch(e){}
 
 const cardUid = () => Math.random().toString(36).slice(2,9);
-const cardSave = () => { try { localStorage.setItem(MT_CARD_KEY, JSON.stringify(CARD)); } catch(e){} };
+const cardSave = () => { try { localStorage.setItem(MT_CARD_KEY, JSON.stringify(CARD)); } catch(e){} if (cfPret) cfMaj(); };
+let cfPret = false; /* dossiers à code : prêt une fois leur code chargé */
 const cardTypeLabel = (type) => {
   const t = CARD_TYPES[type] || CARD_TYPES.other;
   const lang = (typeof LANG !== "undefined") ? LANG : "en";
@@ -589,7 +590,7 @@ async function photosPut(id, blob){
   const db = await photosDb();
   return new Promise((res,rej)=>{ const tx = db.transaction("p","readwrite"); tx.objectStore("p").put(blob, id); tx.oncomplete = ()=>res(); tx.onerror = tx.onabort = ()=>rej(tx.error); });
 }
-async function photosGet(id){
+async function photosGetBrut(id){
   const db = await photosDb();
   return new Promise((res,rej)=>{ const rq = db.transaction("p").objectStore("p").get(id); rq.onsuccess = ()=>res(rq.result); rq.onerror = ()=>rej(rq.error); });
 }
@@ -597,6 +598,125 @@ async function photosDel(id){
   const db = await photosDb();
   return new Promise((res,rej)=>{ const tx = db.transaction("p","readwrite"); tx.objectStore("p").delete(id); tx.oncomplete = ()=>res(); tx.onerror = ()=>rej(tx.error); });
 }
+const cfT=(fr,en)=>((typeof LANG!=='undefined'?LANG:'en')==='fr'?cfVous(fr):en);
+const cfVous=s=>CF_VOUS[s]||s;
+const CF_VOUS={'Choisis trois ou quatre mots faciles à retenir. Les majuscules ne comptent pas.':'Choisissez trois ou quatre mots faciles à retenir. Les majuscules ne comptent pas.',
+'Code oublié = contenu perdu. Personne ne peut l’ouvrir, même pas nous. Écris-le sur un papier, gardé chez toi.':'Code oublié = contenu perdu. Personne ne peut l’ouvrir, même pas nous. Écrivez-le sur un papier, gardé chez vous.',
+'Le nom du dossier reste visible. Ne mets rien de secret dans le nom.':'Le nom du dossier reste visible. Ne mettez rien de secret dans le nom.',
+'Conseillé : fais ensuite une sauvegarde et copie-la sur une carte SD ou une clé USB. Le dossier y reste fermé. Les anciennes sauvegardes, elles, restent lisibles.':'Conseillé : faites ensuite une sauvegarde et copiez-la sur une carte SD ou une clé USB. Le dossier y reste fermé. Les anciennes sauvegardes, elles, restent lisibles.',
+'Ce dossier fermé est abîmé. Reprends une sauvegarde.':'Ce dossier fermé est abîmé. Reprenez une sauvegarde.',
+'Cherche le papier où tu l’as écrit. Essaie aussi avec et sans les accents.':'Cherchez le papier où vous l’avez écrit. Essayez aussi avec et sans les accents.'};
+const cfNotesAppli=()=>[cfT('Pour les secours : le SOS reste sans code. Mais ne fermez pas un dossier dont on aura besoin si vous êtes perdu ou malade (hôtel, allergies, numéros).','For emergencies: SOS stays without a code. But do not lock a folder others will need if you are lost or ill (hotel, allergies, numbers).')];
+const cfListe=()=>CARD.folders,cfEcrire=()=>cardSave(),cfRefaire=()=>renderFolders();
+const cfNom=f=>f.name||(f.type==='other'&&f.custom)||cardTypeLabel(f.type);
+const cfPrendre=f=>({notes:f.notes||'',lat:f.lat||'',lon:f.lon||'',numbers:f.numbers||[],photos:f.photos||[]});
+const cfVide=f=>({notes:'',lat:'',lon:'',numbers:[],photos:(f.photos||[]).map(p=>({id:p.id})),locked:true});
+function cfFondre(f,x){f.notes=[f.notes,x.notes].filter(Boolean).join('\n');if(x.lat){f.lat=x.lat;f.lon=x.lon}f.numbers=[...(f.numbers||[]),...(Array.isArray(x.numbers)?x.numbers:[])];
+  const ph=Array.isArray(x.photos)?x.photos:[];f.photos=[...ph,...(f.photos||[]).filter(p=>!ph.some(q=>q.id===p.id))]}
+const cfEstEcrit=async f=>{try{return localStorage.getItem(MT_CARD_KEY)===JSON.stringify(CARD)}catch(e){return false}};
+/* photos : chiffrées une par une, avec une marque au début. Le type reste « image » pour que la sauvegarde les emporte. */
+const CF_MARQUE=[76,89,65,49];
+async function cfEstChiffree(b){const u=new Uint8Array(await b.slice(0,4).arrayBuffer());return CF_MARQUE.every((x,i)=>u[i]===x)}
+async function cfPhotoCoder(cle,b){const iv=crypto.getRandomValues(new Uint8Array(12));return new Blob([new Uint8Array(CF_MARQUE),iv,await crypto.subtle.encrypt({name:'AES-GCM',iv},cle,await b.arrayBuffer())],{type:b.type||'image/jpeg'})}
+async function cfPhotoLire(cle,b){const u=new Uint8Array(await b.arrayBuffer());return new Blob([await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(4,16)},cle,u.slice(16))],{type:b.type||'image/jpeg'})}
+async function cfPhoto(f,b){const o=cfOuverts.get(f.id);return o?cfPhotoCoder(o.cle,b):b}
+async function photosGet(id){const b=await photosGetBrut(id);if(!b||!(await cfEstChiffree(b)))return b;
+  for(const o of cfOuverts.values())if((o.f.photos||[]).some(p=>p.id===id))try{return await cfPhotoLire(o.cle,b)}catch(e){}
+  return undefined}
+async function cfToutesPhotos(f,cle,coder){for(const p of f.photos||[]){const b=await photosGetBrut(p.id);if(!b)continue;const c=await cfEstChiffree(b);
+  if(coder&&!c)await photosPut(p.id,await cfPhotoCoder(cle,b));else if(!coder&&c)await photosPut(p.id,await cfPhotoLire(cle,b))}}
+async function cfApresMettre(f,cle){try{await cfToutesPhotos(f,cle,true)}catch(e){}
+  try{if(JSON.parse(localStorage.getItem('k2-lost-addr')||'null')===f.id)['k2-lost-addr','k2-lost-addrtxt','k2-lost-gps'].forEach(k=>localStorage.removeItem(k))}catch(e){}}
+async function cfApresOuvrir(f,cle){MT_UNLOCK[f.id]=Date.now()+CF_DUREE;try{await cfToutesPhotos(f,cle,true)}catch(e){}}
+async function cfAvantRetirer(f,cle){await cfToutesPhotos(f,cle,false)}
+const cfCarte=f=>`<div class="folder ${f.pin?'pinned':''}" data-id="${f.id}"${folderColorStyle(f)}><div class="cfferme"><b>🔐 ${cardEsc(cfNom(f))}</b><p>${cardEsc(cfT('Dossier fermé avec un code.','Folder locked with a code.'))}</p><div class="folder-actions" style="justify-content:center"><button type="button" class="gps" data-a="cf">${cardEsc(cfT('Ouvrir','Open'))}</button><button type="button" class="del" data-a="del">✕</button></div></div></div>`;
+/* ================= Dossier à code (facultatif) =================
+   Le contenu est chiffré dans l'appareil : PBKDF2-SHA-256 (600 000 tours) puis AES-GCM 256.
+   Le code n'est jamais enregistré. Code oublié = contenu perdu.
+   Fermé : l'appli ne connaît qu'une coquille (nom, couleur, rangement).
+   Ouvert : le contenu est en clair dans la mémoire seulement ; JSON.stringify écrit toujours la coquille. */
+const CF_TOURS=600000,CF_DUREE=180000,CF_MIN=10,cfOuverts=new Map();
+const cfDispo=()=>!!(window.crypto&&crypto.subtle);
+const cf64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const cfDe64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const cfNorme=c=>String(c).normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+async function cfCle(code,sel,tours){
+  const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(cfNorme(code)),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:sel,iterations:tours},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function cfCoder(cle,texte){const iv=crypto.getRandomValues(new Uint8Array(12));
+  return{iv:cf64(iv),c:cf64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},cle,new TextEncoder().encode(texte))))}}
+async function cfDecoder(cle,x){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:cfDe64(x.iv)},cle,cfDe64(x.c)))}
+const cfValide=x=>!!(x&&typeof x==='object'&&typeof x.s==='string'&&typeof x.iv==='string'&&typeof x.c==='string'&&x.t>=100000&&x.t<=5000000);
+const cfOuvert=f=>{const o=cfOuverts.get(f.id);return !!o&&o.f===f};
+const cfFerme=f=>!!f.coffre&&!cfOuvert(f);
+const cfCoquille=f=>{const o={...f,...cfVide(f)};delete o.toJSON;return o};
+const cfTexte=f=>JSON.stringify(cfPrendre(f));
+const cfToucher=f=>{const o=cfOuverts.get(f.id);if(o)o.fin=Date.now()+CF_DUREE};
+function cfSuivre(f,cle,vu){cfOuverts.set(f.id,{f,cle,vu,fin:Date.now()+CF_DUREE});
+  Object.defineProperty(f,'toJSON',{configurable:true,enumerable:false,value(){return cfCoquille(this)}})}
+function cfLacher(f){cfOuverts.delete(f.id);delete f.toJSON}
+/* rechiffre ce qui a changé dans les dossiers ouverts ; un appel à la fois */
+let cfFile=Promise.resolve();
+function cfMaj(){return cfFile=cfFile.then(async()=>{let change=false;
+  for(const o of [...cfOuverts.values()]){
+    if(!cfListe().includes(o.f)){cfLacher(o.f);continue}
+    const t=cfTexte(o.f);if(t===o.vu)continue;
+    const x=await cfCoder(o.cle,t);if(!cfOuvert(o.f))continue;
+    o.f.coffre={...o.f.coffre,...x};o.vu=t;change=true}
+  if(change)cfEcrire()}).catch(()=>{})}
+async function cfFermer(f){const o=cfOuverts.get(f.id);if(!o)return;
+  do await cfMaj();while(cfOuvert(f)&&cfTexte(f)!==o.vu);
+  if(!cfOuvert(f))return;
+  cfLacher(f);Object.assign(f,cfVide(f));cfEcrire()}
+/* met un code : on vérifie que l'on sait relire AVANT d'enlever le texte en clair */
+async function cfMettre(f,code){
+  const sel=crypto.getRandomValues(new Uint8Array(16)),cle=await cfCle(code,sel,CF_TOURS),t=cfTexte(f),x=await cfCoder(cle,t);
+  if(await cfDecoder(cle,x)!==t)throw new Error('relecture');
+  f.coffre={v:1,s:cf64(sel),t:CF_TOURS,...x};cfSuivre(f,cle,t);cfEcrire();
+  if(!await cfEstEcrit(f)){cfLacher(f);delete f.coffre;cfEcrire();throw new Error('place')}
+  await cfApresMettre(f,cle);await cfFermer(f)}
+async function cfOuvrir(f,code){
+  if(!cfValide(f.coffre))throw new Error('abime');
+  const cle=await cfCle(code,cfDe64(f.coffre.s),f.coffre.t),t=await cfDecoder(cle,f.coffre);
+  cfFondre(f,JSON.parse(t));cfSuivre(f,cle,t);await cfApresOuvrir(f,cle);cfEcrire()}
+async function cfRetirer(f){const o=cfOuverts.get(f.id);if(!o)return;await cfAvantRetirer(f,o.cle);cfLacher(f);delete f.coffre;f.locked!==undefined&&(f.locked=false);cfEcrire()}
+/* fenêtre : note d'explication et champs. Rend {code}, 'oubli', true ou null */
+function cfFenetre({titre,notes=[],champs=0,ok,oubli,refus}){return new Promise(res=>{
+  const avant=document.activeElement,w=document.createElement('div');w.className='cfw';
+  const el=(n,p={},...k)=>{const e=Object.assign(document.createElement(n),p);e.append(...k);return e};
+  const err=el('p',{className:'cferr',role:'alert'}),ins=[],b=el('form',{className:'cfb'});b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');b.setAttribute('aria-label',titre);
+  b.append(el('h3',{textContent:titre}));if(notes.length)b.append(el('ul',{},...notes.map(n=>el('li',{textContent:n}))));
+  for(let i=0;i<champs;i++){const x=el('input',{type:'password',id:'cfc'+i,autocomplete:'off',autocapitalize:'none',spellcheck:false});ins.push(x);b.append(el('label',{htmlFor:'cfc'+i,textContent:i?cfT('Encore une fois','Once more'):cfT('Code','Code')}),x)}
+  if(champs){const v=el('input',{type:'checkbox',id:'cfv'});v.onchange=()=>ins.forEach(x=>x.type=v.checked?'text':'password');b.append(el('label',{className:'cfl',htmlFor:'cfv'},v,cfT(' Voir le code',' Show the code')))}
+  b.append(err);const go=el('button',{type:'submit',className:'cfo',textContent:ok}),non=el('button',{type:'button',textContent:cfT('Annuler','Cancel')}),bar=el('div',{className:'cfr'},go,non);
+  const fin=v=>{document.removeEventListener('keydown',k,true);w.remove();ins.forEach(x=>x.value='');try{avant&&avant.focus()}catch(e){}res(v)};
+  if(oubli)bar.append(el('button',{type:'button',textContent:cfT('Code oublié','Forgotten code'),onclick:()=>fin('oubli')}));b.append(bar);
+  const k=e=>{if(e.key==='Escape'){e.stopPropagation();fin(null)}};non.onclick=()=>fin(null);
+  b.onsubmit=async e=>{e.preventDefault();if(go.disabled)return;if(!champs)return fin(true);
+    const c=ins[0].value;err.textContent='';
+    if(champs===2){if(cfNorme(c).length<CF_MIN)return err.textContent=cfT('Trop court : au moins 10 lettres. Trois ou quatre mots, c’est bien.','Too short: at least 10 letters. Three or four words work well.');
+      if(cfNorme(c)!==cfNorme(ins[1].value))return err.textContent=cfT('Les deux codes sont différents.','The two codes are different.')}
+    go.disabled=true;const t=go.textContent;go.textContent='⏳';
+    try{await refus(c);fin({code:true})}catch(x){go.disabled=false;go.textContent=t;const m=String(x&&x.message);
+      err.textContent=champs===2?cfT('Impossible de fermer ce dossier. Rien n’a été changé.','Could not lock this folder. Nothing was changed.'):m==='abime'?cfT('Ce dossier fermé est abîmé. Reprends une sauvegarde.','This locked folder is damaged. Restore a backup.'):cfT('Ce n’est pas le bon code.','That is not the right code.');if(ins[0])ins[0].select()}};
+  document.addEventListener('keydown',k,true);w.append(b);document.body.append(w);(ins[0]||go).focus()})}
+{const st=document.createElement('style');st.textContent='.cfw{position:fixed;inset:0;z-index:9999;background:#000a;display:grid;place-items:center;padding:14px;overflow:auto}.cfb{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:470px;font-size:17px;line-height:1.45;text-align:start}.cfb h3{margin:0 0 10px;font-size:21px}.cfb ul{margin:0 0 12px;padding-inline-start:20px}.cfb li{margin:6px 0}.cfb label{display:block;margin:10px 0 4px;font-weight:700}.cfb input[type=password],.cfb input[type=text]{width:100%;box-sizing:border-box;font-size:18px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}.cfb .cfl{font-weight:400;min-height:32px}.cfb .cfl input{width:20px;height:20px;vertical-align:middle}.cferr{min-height:1.4em;margin:8px 0;font-weight:700}.cfr{display:flex;flex-wrap:wrap;gap:10px}.cfr button{min-height:48px;padding:8px 18px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}.cfr .cfo{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}.cfferme{padding:18px;text-align:center}.cfferme p{margin:6px 0 14px}';document.head.append(st)}
+const cfNotes=()=>[
+  cfT('Le code est facultatif. Sans code, ce dossier reste comme avant.','The code is optional. Without one, this folder stays as it was.'),
+  cfT('Choisis trois ou quatre mots faciles à retenir. Les majuscules ne comptent pas.','Choose three or four words that are easy to remember. Capitals do not matter.'),
+  cfT('Code oublié = contenu perdu. Personne ne peut l’ouvrir, même pas nous. Écris-le sur un papier, gardé chez toi.','Forgotten code = lost content. Nobody can open it, not even us. Write it on paper and keep it at home.'),
+  cfT('Le nom du dossier reste visible. Ne mets rien de secret dans le nom.','The folder name stays visible. Put nothing secret in it.'),
+  ...cfNotesAppli(),
+  cfT('Conseillé : fais ensuite une sauvegarde et copie-la sur une carte SD ou une clé USB. Le dossier y reste fermé. Les anciennes sauvegardes, elles, restent lisibles.','Recommended: then make a backup and copy it to an SD card or USB stick. The folder stays locked in it. Older backups remain readable.')];
+async function cfBouton(f){ /* bouton 🔐 */
+  if(!cfDispo()){alert(cfT('Ce navigateur ne permet pas de fermer un dossier avec un code.','This browser cannot lock a folder with a code.'));return}
+  if(!f.coffre){if(await cfFenetre({titre:cfT('Fermer ce dossier avec un code ?','Lock this folder with a code?'),notes:cfNotes(),champs:2,ok:cfT('Fermer avec ce code','Lock with this code'),refus:c=>cfMettre(f,c)}))cfRefaire();return}
+  if(cfOuvert(f)){cfToucher(f);if(await cfFenetre({titre:cfT('Enlever le code ?','Remove the code?'),notes:[cfT('Le dossier redeviendra lisible par toute personne qui a ce téléphone en main.','Anyone holding this phone will be able to read the folder again.')],ok:cfT('Enlever le code','Remove the code')})&&cfOuvert(f)){await cfRetirer(f);cfRefaire()}return}
+  const r=await cfFenetre({titre:'🔐 '+(cfNom(f)),champs:1,ok:cfT('Ouvrir','Open'),oubli:true,refus:c=>cfOuvrir(f,c)});
+  if(r==='oubli')await cfFenetre({titre:cfT('Code oublié','Forgotten code'),notes:[cfT('Personne ne peut retrouver ce code, ni ouvrir ce dossier sans lui.','Nobody can recover this code, or open this folder without it.'),cfT('Cherche le papier où tu l’as écrit. Essaie aussi avec et sans les accents.','Look for the paper you wrote it on. Also try with and without accents.'),cfT('Si une ancienne sauvegarde date d’avant le code, elle contient encore le dossier lisible.','If an older backup was made before the code, it still holds the readable folder.')],ok:cfT('Compris','OK')});
+  cfRefaire()}
+setInterval(()=>{for(const o of [...cfOuverts.values()])if(o.fin<=Date.now()&&!document.querySelector('.cfw'))cfFermer(o.f).then(cfRefaire)},5000);
+cfPret = true;
 function blobToData(blob){
   return new Promise((res)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>res(""); r.readAsDataURL(blob); });
 }
@@ -713,7 +833,7 @@ async function handleFolderPhotos(folder, files){
     const id = cardUid() + Date.now().toString(36) + Math.floor(Math.random()*99);
     try {
       const blob = await shrinkImage(file);
-      await photosPut(id, blob);
+      await photosPut(id, await cfPhoto(folder, blob));
       const gps = await exifGps(file);
       folder.photos.push({ id, ts: Date.now(), lat: gps ? gps.lat : "", lon: gps ? gps.lon : "", cap: "" });
       n++;
@@ -791,8 +911,8 @@ function viewPhoto(pid){
 const NUMBER_LABELS = { guide:{fr:"Guide",en:"Guide"}, hotel:{fr:"Hôtel",en:"Hotel"}, family:{fr:"Famille",en:"Family"}, other:{fr:"Autre",en:"Other"} };
 const MT_UNLOCK = {}; /* fenêtres de déverrouillage temporaires (non persistées) */
 const LOCK_MS = 30000;
-const isFolderUnlocked = (f) => !f.locked || (MT_UNLOCK[f.id] || 0) > Date.now();
-const refreshUnlock = (f) => { if (f.locked && MT_UNLOCK[f.id]) MT_UNLOCK[f.id] = Date.now() + LOCK_MS; };
+const isFolderUnlocked = (f) => f.coffre ? cfOuvert(f) : !f.locked || (MT_UNLOCK[f.id] || 0) > Date.now();
+const refreshUnlock = (f) => { if (f.locked && MT_UNLOCK[f.id]) MT_UNLOCK[f.id] = Date.now() + (f.coffre ? CF_DUREE : LOCK_MS); cfToucher(f); };
 const numLabel = (n, lang) => {
   const l = NUMBER_LABELS[n.label] || NUMBER_LABELS.other;
   return (n.label === "other" && n.label2) ? n.label2 : (l[lang] || l.en);
@@ -800,7 +920,7 @@ const numLabel = (n, lang) => {
 /* Reverrouillage automatique après 30 s sans utilisation */
 setInterval(()=>{
   let changed = false;
-  CARD.folders.forEach(f=>{ if (f.locked && MT_UNLOCK[f.id] && MT_UNLOCK[f.id] <= Date.now()){ delete MT_UNLOCK[f.id]; changed = true; } });
+  CARD.folders.forEach(f=>{ if (f.locked && !f.coffre && MT_UNLOCK[f.id] && MT_UNLOCK[f.id] <= Date.now()){ delete MT_UNLOCK[f.id]; changed = true; } });
   if (changed) renderFolders();
 }, 5000);
 
@@ -867,6 +987,7 @@ function renderFolders(){
       return;
     }
     box.innerHTML = pinned.map(f=>{
+      if (cfFerme(f)) return cfCarte(f);
       const typeLbl = cardTypeLabel(f.type) + (f.type==="other" && f.custom ? " — " + f.custom : "");
       const name = f.name || typeLbl;
       const nums = f.numbers.map((n,i)=>{
@@ -903,6 +1024,7 @@ function renderFolders(){
         </div>
       </div>`;
     }
+    if (cfFerme(f)) return cfCarte(f);
     const typeOpts = Object.keys(CARD_TYPES).map(k=>{
       const lbl = CARD_TYPES[k][lang] || CARD_TYPES[k].en;
       return `<option value="${k}" ${f.type===k?"selected":""}>${cardEsc(lbl)}</option>`;
@@ -955,6 +1077,7 @@ function renderFolders(){
         <button type="button" class="pdf" data-a="exp">💾 ${cardEsc(__o("Fichier (téléphone)","File (phone)",lang))}</button>
         <button type="button" class="mini ${f.pin?"on":""}" data-a="pin" title="${cardEsc(__o("Épingler en haut","Pin to top",lang))}">📌</button>
         <button type="button" class="mini ${f.locked&&open?"on":""}" data-a="lock" title="${cardEsc(__o("Verrouiller / déverrouiller (reverrouillage auto 30 s)","Lock / unlock (auto re-lock 30 s)",lang))}">${f.locked ? (open ? "🔓" : "🔒") : "🔒"}</button>
+        <button type="button" class="mini ${f.coffre?"on":""}" data-a="cf" title="${cardEsc(f.coffre ? cfT("Enlever le code","Remove the code") : cfT("Fermer avec un code (facultatif)","Lock with a code (optional)"))}">🔐</button>
         <button type="button" class="mini ${mtColorPick===f.id?"on":""}" data-a="colorpick" ${dis} title="${cardEsc(__o("Couleur du dossier","Folder color",lang))}">🎨</button>
         <button type="button" class="del" data-a="del" ${dis}>✕</button>
       </div>
@@ -1002,7 +1125,7 @@ document.addEventListener("click", (e)=>{
   const action = btn.dataset.a;
   const lang = (typeof LANG !== "undefined") ? LANG : "en";
   if (action === "del"){
-    if (!isFolderUnlocked(folder)) return;
+    if (!isFolderUnlocked(folder) && !folder.coffre) return;
     CARD.folders = CARD.folders.filter(f=>f.id!==id);
     cardSave(); renderFolders();
     (folder.photos || []).forEach(p=>photosDel(p.id).catch(()=>{}));
@@ -1030,6 +1153,10 @@ document.addEventListener("click", (e)=>{
   } else if (action === "pin"){
     folder.pin = !folder.pin;
     cardSave(); renderFolders();
+  } else if (action === "cf"){
+    cfBouton(folder);
+  } else if (action === "lock" && folder.coffre){
+    cfFermer(folder).then(renderFolders);
   } else if (action === "lock"){
     if (!folder.locked){
       folder.locked = true;
@@ -4111,6 +4238,7 @@ function doBackup(){
   return BK || (BK = faireSauvegarde().catch(()=>false).then((ok)=>{ BK = null; if (!ok) alert("⚠️ " + T("lastNo")); renderEspace(); return ok; }));
 }
 async function faireSauvegarde(){
+  await cfMaj();
   const data = {}; miennes().forEach((k)=>{ if (!/^k2-last-(backup|photos)$/.test(k)) data[k] = localStorage.getItem(k); });
   /* une photo = un morceau du fichier, l'une après l'autre : pas de texte géant dans la mémoire d'un petit téléphone */
   const ids = phIds(CARD.folders), bouts = ['{"kairos_sauvegarde":1,"date":' + JSON.stringify(today()) + ',"data":' + JSON.stringify(data) + ',"photos":{']; let n = 0;

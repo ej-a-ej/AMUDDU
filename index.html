@@ -2661,7 +2661,8 @@ function init(){
   document.addEventListener("pointerdown", (e)=>{ kbDownY = e.clientY; }, {passive:true});
   document.addEventListener("click", (e)=>{
     if (!kbVisible) return;
-    if (e.target.closest("#kbFloating") || e.target.closest(".kb-input") || e.target.closest("[data-kb]")) return;
+    /* ⇧ ou une autre langue redessine le clavier pendant l'appui : on regarde où était le bouton touché, même s'il vient d'être remplacé */
+    if (e.composedPath().some((x)=>x.id === "kbFloating") || e.target.closest(".kb-input") || e.target.closest("[data-kb]")) return;
     /* Changement de langue, thème ou onglet : le clavier reste ouvert */
     if (e.target.closest("header") || e.target.closest(".tabs")) return;
     if (kbDownY != null && Math.abs(e.clientY - kbDownY) > 10) return; /* c'était un scroll */
@@ -2915,6 +2916,7 @@ function renderKb(){
   const sys = kbLang === "sys";
   const rows = KB_LAYOUTS[sys ? "en" : kbLang] || KB_LAYOUTS.en;
   const up = c => { if (!kbShift) return c; const u = c.toUpperCase(); return u.length === c.length ? u : c; };
+  const rang = (el.querySelector(".kb-chips") || {}).scrollLeft || 0;
   el.innerHTML = `
     <div class="kb-head"><strong style="font-size:14px">⌨ ${esc(MTX_NAMES[kbLang]||kbLang)}</strong>
       <button type="button" id="kbClose" class="secondary">✕</button></div>
@@ -2933,6 +2935,7 @@ function renderKb(){
         <button type="button" data-a="bs">⌫</button>
       </div>
     </div>`}`;
+  el.querySelector(".kb-chips").scrollLeft = rang; /* la rangée des langues reste où on l'a laissée */
   kbUpdatePreview();
   kbLayout();
 }

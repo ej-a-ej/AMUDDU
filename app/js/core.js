@@ -1,7 +1,7 @@
 /* AMUDDU iPhone : socle. Stockage, langues, téléphone, fichiers.
    Les clés de stockage sont celles du site d'origine : les données et les sauvegardes sont compatibles. */
 "use strict";
-const D = AMU.base, VERSION = "3.1.3";
+const D = AMU.base, VERSION = "3.2.0";
 
 /* ---------- textes : un fichier par langue dans js/lang/. L'app ne charge que les langues utiles, puis le reste en silence ---------- */
 Object.assign(D, { TX: {}, OT: {}, NAMES: {}, LOST: {}, WAY: {}, TYPES: {}, NUMS: {}, INT: {}, Q: {} });
@@ -79,10 +79,12 @@ const Photos = {
       return await new Promise((ok, no) => { const t = db.transaction("p", mode), r = fn(t.objectStore("p")); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); });
     } catch (e) { Photos.db = null; if (!again) throw e; return Photos.run(mode, fn, false); }
   },
-  get: (id) => Photos.run("readonly", (s) => s.get(id)),
+  brut: (id) => Photos.run("readonly", (s) => s.get(id)),
+  /* une photo d'un dossier fermé avec un code est chiffrée : elle ne se lit que si le dossier est ouvert */
+  get: async (id) => Coffre.lire(id, await Photos.brut(id)),
   put: (id, b) => Photos.run("readwrite", (s) => s.put(b, id)),
   del: (id) => Photos.run("readwrite", (s) => s.delete(id)),
-  async all() { const k = await Photos.run("readonly", (s) => s.getAllKeys()), o = {}; for (const id of k || []) o[id] = await Photos.get(id); return o; },
+  async all() { const k = await Photos.run("readonly", (s) => s.getAllKeys()), o = {}; for (const id of k || []) o[id] = await Photos.brut(id); return o; },
   clear: () => Photos.run("readwrite", (s) => s.clear()),
   urls: new Map(),
   async url(id) { if (Photos.urls.has(id)) return Photos.urls.get(id); const b = await Photos.get(id).catch(() => null); if (!b) return ""; const u = URL.createObjectURL(b); Photos.urls.set(id, u); return u; }
@@ -283,7 +285,8 @@ const COL = { green: "#1f6545", ochre: "#a8571a", plum: "#7a3d6c", red: "#b3261e
 const FCOL = ["", "#e5484d", "#e08700", "#2e7d32", "#1976d2", "#8e24aa", "#00838f"];
 const Store = {
   card: (() => { const c = propre(S.get("mt-card-v2", null)) || { folders: [] }; c.folders = fiches(c.folders); c.folders.forEach((f) => { f.numbers = Array.isArray(f.numbers) ? f.numbers : []; f.photos = Array.isArray(f.photos) ? f.photos : []; f.pin = !!f.pin; f.locked = !!f.locked; }); return c; })(),
-  saveCard: () => S.set("mt-card-v2", Store.card),
+  /* un dossier ouvert avec son code s'écrit toujours fermé ; ce qui a changé dedans est rechiffré juste après */
+  saveCard: () => { const ok = S.set("mt-card-v2", Store.card); if (Coffre.ouverts.size) Coffre.maj(); return ok; },
   health: { taille: "", ...suivi(S.get("mt-sante-v1", {})) },
   saveHealth: () => S.set("mt-sante-v1", Store.health),
   me: Object.assign({ prenom: "", allergie: "", traitement: "", groupe: "" }, S.get("k2-moi", {})),
@@ -325,14 +328,18 @@ const Services = {
 /* ---------- sauvegarde : même format que le site, photos en plus ---------- */
 const Backup = {
   line: () => { const d = S.get("k2-last-backup", null); return d ? T("last") + " " + d : T("lastNo"); },
-  async make() {
-    const data = {}; S.keys().filter((k) => !/^k2-last-(backup|photos)$/.test(k)).forEach((k) => { data[k] = S.raw(k); });
+  /* le nom range les fichiers tout seul : l'app, le jour, l'heure */
+  nom: (code) => { const d = new Date(), z = (x) => String(x).padStart(2, "0"); return `AMUDDU ${ymd()} ${z(d.getHours())}h${z(d.getMinutes())}${code ? " - " + U("bkY") : ""}.json`; },
+  /* le fichier entier ; avec un code, il est illisible sans lui, même les noms des dossiers */
+  async fichier(code) {
+    await Coffre.maj(); const data = {}; S.keys().filter((k) => !/^k2-last-(backup|photos)$/.test(k)).forEach((k) => { data[k] = S.raw(k); });
     const photos = {}; try { const a = await Photos.all(); for (const id in a) { const d = a[id] && await blobToData(a[id]); if (d) photos[id] = d; } } catch (e) {}
     /* une photo manque : on le dit */
     const ph = Store.card.folders.flatMap((f) => f.photos), ok = ph.filter((p) => photos[p.id]).length; if (ok < ph.length) UI.toast(`${ok}/${ph.length} · ${U("photos")}`, "warning", 6000);
-    /* la date n'est écrite que si le fichier est vraiment parti */
-    if (await giveFile(new Blob([JSON.stringify({ kairos_sauvegarde: 1, date: ymd(), data, photos })], { type: "application/json" }), "kairos-sauvegarde-" + ymd() + ".json")) S.set("k2-last-backup", ymd());
+    const b = new Blob([JSON.stringify({ kairos_sauvegarde: 1, date: ymd(), data, photos })], { type: "application/json" }); return code ? Coffre.proteger(b, code) : b;
   },
+  /* la date n'est écrite que si le fichier est vraiment parti */
+  async donner(b, code) { if (await giveFile(b, Backup.nom(code))) S.set("k2-last-backup", ymd()); const l = Nav.top(); if (l) UI.draw(l, true); },
   /* ce qui appartient au téléphone et ne vient jamais d'un fichier : la date de la dernière sauvegarde, et les clés à qui l'on fait confiance (cartes des partenaires) */
   tel: /^k2-(last-(backup|photos)|racines|retraits|susp|susp-du|levees)$/, mien: /^(mt-|medical-traveler|k2-)/,
   /* un fichier peut venir de quelqu'un d'autre : champs techniques nettoyés, listes vérifiées, et codes de langue réduits à des lettres et des chiffres */
@@ -343,9 +350,10 @@ const Backup = {
     if (d["k2-lg-packs"]) mets("k2-lg-packs", Object.fromEntries(Object.entries(lu("k2-lg-packs") || {}).filter(([c, p]) => /^[\p{L}\p{M}\p{N}_-]{1,62}$/u.test(c) && p && typeof p === "object").map(([c, p]) => [c, { ...p, name: String(p.name || c).slice(0, 60), dir: p.dir === "rtl" || p.dir === "ltr" ? p.dir : "", kb: [].concat(p.kb || []).map(String).slice(0, 8), map: p.map && typeof p.map === "object" ? p.map : {} }])));
   },
   dossiers: (j) => JSON.parse(j.data["mt-card-v2"] || '{"folders":[]}').folders,
+  /* rien : la personne a renoncé à taper le code ; null : ce n'est pas une sauvegarde */
   async read(file) {
     try {
-      const j = JSON.parse(await readText(file)), d = j && j.data; if (!j || j.kairos_sauvegarde !== 1 || !d || typeof d !== "object" || !Object.keys(d).some((k) => Backup.mien.test(k))) return null;
+      let j = JSON.parse(await readText(file)); if (j && j.eja_protege === 1 && !(j = await Coffre.lireFichier(j))) return undefined; const d = j && j.data; if (!j || j.kairos_sauvegarde !== 1 || !d || typeof d !== "object" || !Object.keys(d).some((k) => Backup.mien.test(k))) return null;
       Backup.net(d);
       /* une carte de partenaire est revérifiée ici : son « vérifiée » ne se copie pas d'un fichier */
       if (d["k2-cartes"]) d["k2-cartes"] = JSON.stringify(JSON.parse(d["k2-cartes"]).map((c) => ({ ...c, statut: "non_verifiee", via: null })));
@@ -359,16 +367,18 @@ const Backup = {
     for (const [id, d] of ph) { try { const [h, b] = String(d).split(","), s = atob(b); await Photos.put(id, new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0))], { type: (/^data:(image\/(?:jpeg|png|webp|gif|avif|hei[cf]|bmp));/.exec(h) || [])[1] || "image/jpeg" })); } catch (e) { rate++; } }
     /* mémoire pleine : on le dit, et on peut encore renoncer avant que rien ne soit remplacé */
     if (rate && !(await UI.ask({ title: `${ph.length - rate}/${ph.length} · ${U("photos")}`, text: T("restoreTxt"), ok: T("restoreOk"), danger: true }))) return;
+    /* un dossier encore ouvert ne doit plus rien écrire par-dessus */
+    await Coffre.maj(); Coffre.fini = true;
     /* si l'écriture échoue, tout redevient comme avant */
     const avant = {}; S.keys().forEach((k) => { avant[k] = S.raw(k); });
     const ecrire = (o) => { S.keys().filter((k) => !Backup.tel.test(k)).forEach(S.del); return Object.entries(o).filter(([k]) => Backup.mien.test(k) && !Backup.tel.test(k)).map(([k, v]) => S.put(k, String(v))).every(Boolean); };
-    if (!ecrire(j.data)) { ecrire(avant); UI.ask({ title: T("restore"), text: T("restoreBad") }); return; }
+    if (!ecrire(j.data)) { ecrire(avant); Coffre.fini = false; UI.ask({ title: T("restore"), text: T("restoreBad") }); return; }
     /* les photos que cette sauvegarde ne connaît pas s'en vont : sinon elles repartiraient, invisibles, dans la suivante */
     await Promise.race([(async () => { for (const id of await Photos.run("readonly", (s) => s.getAllKeys())) if (!veut.includes(id)) await Photos.del(id); })().catch(() => {}), wait(4000)]);
     ecrire(j.data); location.reload();
   },
   /* les voix et les traductions gardées montrent quelles langues on parle : elles partent aussi */
-  async erase() { await Promise.race([Photos.clear().catch(() => {}), wait(4000)]); try { for (const k of ["app-amuddu-voix", "app-amuddu-trad"]) await caches.delete(k); } catch (e) {} S.keys().forEach(S.del); location.reload(); }
+  async erase() { Coffre.fini = true; await Promise.race([Photos.clear().catch(() => {}), wait(4000)]); try { for (const k of ["app-amuddu-voix", "app-amuddu-trad"]) await caches.delete(k); } catch (e) {} S.keys().forEach(S.del); location.reload(); }
 };
 
 /* ---------- rappels dans le Calendrier de l'iPhone ---------- */

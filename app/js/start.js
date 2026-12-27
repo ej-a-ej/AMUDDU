@@ -51,7 +51,7 @@
   if (l !== "en") first.push("js/lang/" + l + ".js");
   if (LANGS.indexOf(o) >= 0 && o !== l && o !== "en") first.push("js/lang/" + o + ".js");
   mot("en"); mot(l); if (own) mot(own); if (LANGS.indexOf(o) >= 0 || plus(o)) mot(o);
-  var core = ["js/icons.js", "js/voix-liste.js", "js/core.js", "js/voix.js", "js/motion.js", "js/art.js", "js/ui.js", "js/screens.js", "js/flows.js", "js/parler.js", "js/evts.js", "js/guide.js"], left = core.length + first.length;
+  var core = ["js/icons.js", "js/voix-liste.js", "js/core.js", "js/voix.js", "js/motion.js", "js/art.js", "js/ui.js", "js/coffre.js", "js/screens.js", "js/flows.js", "js/parler.js", "js/evts.js", "js/guide.js"], left = core.length + first.length;
   /* réseau coupé pendant la première ouverture : on propose de réessayer au lieu de rester sur le logo */
   function lost() { var s = doc.getElementById("splash"); if (s && !window.AMU_READY) s.classList.add("lost"); }
   function get(f) { AMU.load(f).then(function (ok) { left--; if (!ok && first.indexOf(f) !== 1) lost(); }); }

@@ -221,7 +221,7 @@ const UI = {
   ask({ title, text = "", ok, danger = false, extra = "", cancel = true, onExtra }) {
     const opener = document.activeElement;
     return new Promise((res) => {
-      const w = document.createElement("div"); w.className = "alert"; w.innerHTML = `<div class="alert-box" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}${extra}<div class="alert-btns">${ok ? `<button class="btn ${danger ? "danger" : ""}" data-r="1">${esc(ok)}</button>` : ""}${cancel ? `<button class="btn soft" data-r="0">${esc(ok ? T("cancel") : O(9))}</button>` : ""}</div></div>`;
+      const w = document.createElement("div"); w.className = "alert"; w.innerHTML = `<div class="alert-box" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}${extra}<div class="alert-btns">${ok ? `<button class="btn ${danger ? "danger" : ""}" data-r="1">${esc(ok)}</button>` : ""}${cancel ? `<button class="btn soft" data-r="0">${esc(cancel !== true ? cancel : ok ? T("cancel") : O(9))}</button>` : ""}</div></div>`;
       $("#layers").append(w); haptic(12); const b = $(".alert-box", w);
       anim(w, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); anim(b, [{ transform: "scale(1.12)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 280 });
       const L = { el: w, close(v) { Layers.out(L); anim(b, [{ transform: "scale(1)" }, { transform: "scale(.96)" }], { duration: 160 }); anim(w, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).finished.finally(() => w.remove()); res(!!v); } };

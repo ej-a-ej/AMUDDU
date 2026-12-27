@@ -1,4 +1,4 @@
-AMUDDU, l'app, version 3.1.3. © E.J.A.
+AMUDDU, l'app, version 3.2.0. © E.J.A.
 
 ADRESSE
 https://amuddu-app.vercel.app/app/ (hébergé par Vercel)
@@ -47,6 +47,12 @@ Aucune langue n'a encore été relue par une personne dont c'est la langue.
 RECEVOIR LES CORRECTIONS
 services.json : écrivez votre adresse dans "contact": "nom@exemple.org". L'app propose alors aux gens de vous envoyer
 par e-mail les phrases qu'ils ont corrigées. Laissez vide pour ne pas afficher ce bouton.
+
+LE CODE D'UN DOSSIER OU D'UNE SAUVEGARDE (js/coffre.js)
+Facultatif. Un dossier fermé avec un code est chiffré dans le téléphone (AES-256) ; ouvert, il se referme après 3 minutes sans y toucher.
+Une sauvegarde faite avec un code est chiffrée en entier. Le format est celui de la première version : chacune ouvre ce que l'autre a fermé.
+Ne le changez jamais d'un seul côté. Le code n'est enregistré nulle part : oublié, le contenu est perdu, et personne ne peut aider.
+Le SOS, la fiche d'urgence et le suivi santé restent sans code, exprès : les secours doivent pouvoir les lire.
 
 LES VOIX
 voix/<code>-<empreinte>.bin : les voix enregistrées, un fichier par langue. js/voix-liste.js en donne la liste.

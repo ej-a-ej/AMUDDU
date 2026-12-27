@@ -750,7 +750,7 @@ function cfMaj(){return cfFile=cfFile.then(async()=>{let change=false;
     const x=await cfCoder(o.cle,t);if(!cfOuvert(o.f))continue;
     o.f.coffre={...o.f.coffre,...x};o.vu=t;change=true}
   if(change)cfEcrire()}).catch(()=>{})}
-async function cfFermer(f){const o=cfOuverts.get(f.id);if(!o)return;
+async function cfFermer(f){const o=cfOuverts.get(f.id);if(!o||o.pris)return;
   do await cfMaj();while(cfOuvert(f)&&cfTexte(f)!==o.vu);
   if(!cfOuvert(f))return;
   cfLacher(f);Object.assign(f,cfVide(f));cfEcrire()}
@@ -765,7 +765,9 @@ async function cfOuvrir(f,code){
   if(!cfValide(f.coffre))throw new Error('abime');
   const cle=await cfCle(code,cfDe64(f.coffre.s),f.coffre.t),t=await cfDecoder(cle,f.coffre);
   cfFondre(f,propre(JSON.parse(t)));cfSuivre(f,cle,t);await cfApresOuvrir(f,cle);cfEcrire()}
-async function cfRetirer(f){const o=cfOuverts.get(f.id);if(!o)return;await cfAvantRetirer(f,o.cle);cfLacher(f);delete f.coffre;f.locked!==undefined&&(f.locked=false);cfEcrire()}
+/* « pris » : le temps de remettre les photos en clair, le dossier ne se referme pas. Sinon il serait vidé, puis son code enlevé : contenu perdu */
+async function cfRetirer(f){const o=cfOuverts.get(f.id);if(!o||o.f!==f)return;o.pris=true;
+  try{await cfAvantRetirer(f,o.cle);if(!cfOuvert(f))return;cfLacher(f);delete f.coffre;f.locked!==undefined&&(f.locked=false);cfEcrire()}finally{delete o.pris}}
 /* fenêtre : note d'explication et champs. Rend {code}, 'oubli', true ou null */
 function cfFenetre({titre,notes=[],champs=0,ok,oubli,refus,sans,nom}){return new Promise(res=>{
   const avant=document.activeElement,w=document.createElement('div');w.className='cfw';

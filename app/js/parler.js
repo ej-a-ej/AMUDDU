@@ -71,7 +71,8 @@ A.cshow = (b) => { const x = { s: Comp.s, w: Comp.w }; Say.keep(x); A.duo(b.clos
 
 /* ce que j'ai écrit et traduit reste à portée, sur ce téléphone seulement */
 const Wrote = {
-  all: () => S.get("k2-ecrit", []), here: () => Wrote.all().filter((x) => x.l === LG.mine() && x.o === other()),
+  /* avant la 3.1.3, « ° », « € » ou un emoji sortaient en code (« <0xC2> ») : ces traductions-là ne se montrent plus */
+  all: () => S.get("k2-ecrit", []).filter((x) => x && !/<0x[0-9a-f]{2}>/i.test(x.z)), here: () => Wrote.all().filter((x) => x.l === LG.mine() && x.o === other()),
   keep: (x) => S.set("k2-ecrit", [x, ...Wrote.all().filter((y) => y.t !== x.t || y.o !== x.o)].slice(0, 20)),
   html: () => { const l = Wrote.here().slice(0, 5); return l.length ? group(...l.map((x, i) => `<div class="row phr"><button class="phr-m" data-a="wrote" data-v="${i}"><i class="tile" style="--c:${COL.ochre}">${icon("pencil-line")}</i><span class="row-t"><b dir="auto">${esc(x.t)}</b> <small lang="${tagOf(x.o)}" dir="${dirOf(x.o)}">${esc(x.z)}</small></span></button><button class="ib" data-a="wrdel" data-v="${i}" aria-label="${esc(U("remove"))}">${icon("x")}</button></div>`)) : ""; }
 };

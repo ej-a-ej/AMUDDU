@@ -138,7 +138,7 @@ const evGo = (b, ad, g) => { Lost.tmp = { a: ad || "", g: g ? g.lat + ", " + g.l
 async function evTrad(box, from, lines, memo, keep) {
   const me = LG.mine(); if (!box || !from || from === me || !lines.length || !(await AMU.load("js/trad.js"))) return; const r = Trad.route(from, me); if (!r || !box.isConnected) return;
   const show = (z) => { if (box.isConnected) box.innerHTML = `<section class="card tr"><h2>${icon("translate")}${esc(U("wrAuto"))}</h2>${z.map((t) => `<p class="ev-t" lang="${tagOf(me)}" dir="${dirOf(me)}">${esc(t)}</p>`).join("")}<p class="mut">${esc(U("wrCare"))}</p></section>`; };
-  if (memo && memo.l === me && memo.z) return show(memo.z);
+  if (memo && memo.l === me && Array.isArray(memo.z) && !/<0x[0-9a-f]{2}>/i.test(memo.z.join(" "))) return show(memo.z);
   const go = async () => { box.innerHTML = `<section class="card tr"><h2>${icon("translate")}${esc(U("wrAuto"))}</h2><p class="ev-t wait">…</p></section>`; try { const z = []; for (const t of lines) z.push((await Trad.run(r, t)).trim()); Trad.rest(); keep({ l: me, z }); show(z); } catch (e) { console.warn(e); if (box.isConnected) box.innerHTML = note(U("wrFail"), "warning"); } };
   if (await Trad.ready(r)) return go(); const mb = await Trad.size(r); if (!box.isConnected) return;
   box.innerHTML = `<button class="btn plain">${icon("translate")}<span>${esc(U("wrAuto"))} · ${esc(mo(mb))}</span></button>`; const b = $(".btn", box), up = () => { if (b.isConnected && Trad.busy) $("span", b).textContent = `${U("dl")} ${Math.round(clamp(Trad.done / Trad.all, 0, 1) * 100)} %`; };

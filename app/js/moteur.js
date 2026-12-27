@@ -254,11 +254,17 @@ async function model(cache, base) {
   const m = await (await get("manifest.json")).json(), file = async (k) => { const f = m.files[k]; if (!f) return null; const o = new Uint8Array(f.size); let i = 0; for (const p of f.parts) { o.set(new Uint8Array(await (await get(p.path)).arrayBuffer()), i); i += p.size; } return o; };
   const v = await file("vocab") || await file("srcvocab"), w = m.files.vocab ? v : await file("trgvocab"); const t = new Translator(await file("model"), v, w, await file("lex")); live.set(base, t); return t;
 }
+/* une adresse e-mail ou un lien ne se traduit pas : s'il y en a autant après qu'avant, on remet les vrais */
+const LIEN = /[^\s<>()«»"“”]+@[^\s<>()«»"“”]+\.[a-z]{2,}|(?:https?:\/\/|www\.)[^\s<>«»"“”]+/gi, liens = (a, b) => { const x = a.match(LIEN), y = b.match(LIEN); let i = 0; return x && y && x.length === y.length ? b.replace(LIEN, () => x[i++]) : b; };
+/* le moteur écrit en code les signes que le modèle ne connaît pas (« <0xC2><0xB0> » pour « ° », « <0xE2><0x82><0xAC> » pour « € ») : on les remet en clair, entre deux modèles et à la fin.
+   Les fractions deviennent « 1/2 » avant de partir : le moteur les couperait en morceaux */
+const FR = { "¼": "1/4", "½": "1/2", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8", "\u2044": "/" }, avant = (t) => t.replace(/(\d)?([¼½¾⅓⅔⅛\u2044])/g, (_, n, f) => (n ? n + (f === "\u2044" ? "" : " ") : "") + FR[f]);
+const clair = (t) => t.replace(/(?:<0x[0-9a-f]{2}>)+/gi, (s) => new TextDecoder().decode(Uint8Array.from(s.match(/[0-9a-f]{2}(?=>)/gi), (h) => parseInt(h, 16))).replace(/\ufffd/g, ""));
 let queue = Promise.resolve();
 self.onmessage = (e) => { const d = e.data; queue = queue.then(async () => {
   try {
     if (d.wasm) { const i = await WebAssembly.instantiate(d.wasm, __wbg_get_imports()); wasm = i.instance.exports; wasm.__wbindgen_start(); self.postMessage({ id: d.id, ok: 1 }); return; }
     if (d.rest) { live.forEach((t) => t.free()); live.clear(); return; }
-    let t = d.text; for (const b of d.route) t = (await model(d.cache, b)).translate_long(t); self.postMessage({ id: d.id, text: t });
+    let t = avant(d.text); for (const b of d.route) t = clair((await model(d.cache, b)).translate_long(t)); self.postMessage({ id: d.id, text: liens(d.text, t) });
   } catch (x) { self.postMessage({ id: d.id, err: String(x && x.message || x) }); }
 }); };

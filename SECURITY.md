@@ -13,4 +13,5 @@ Version concernée : celle qui est en ligne (branche `main`).
 - **Une sauvegarde reçue passe par `propre()`** ; un nouveau champ technique (numéro, couleur, position, mesure) s'ajoute à `SIGNES` ou à `MESURES`.
 - **Pas de `onclick=` dans le HTML** : la règle de sécurité de la page (Content-Security-Policy, en haut de chaque `index.html`) les bloque. On branche les boutons avec `addEventListener`.
 - **Un nouveau service en ligne** s'ajoute à `connect-src`, dans cette même règle. Pour l'app, il s'ajoute aussi dans `vercel.json` et `_headers`, qui répètent la règle.
+- **Le code d'un dossier ou d'une sauvegarde** a le même format dans `index.html` (« Dossier à code ») et dans `app/js/coffre.js`. Un réglage ne se change que des deux côtés à la fois, sinon des dossiers ne s'ouvriraient plus. Un nouveau champ privé d'un dossier s'ajoute à `cfPrendre` et `cfVide`, et à `Coffre.prendre` et `Coffre.vide` : sinon il resterait lisible dossier fermé.
 - **La moitié secrète de la clé fondatrice**, un mot de passe ou un jeton n'entrent jamais dans ce dépôt, même un instant : l'historique garde tout, et il est public.

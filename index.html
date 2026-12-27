@@ -8,9 +8,9 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-<!-- sécurité : la page n'exécute que ses propres scripts, ne parle qu'aux trois services de carte, et refuse les cadres et les boutons « onclick= » venus d'ailleurs.
+<!-- sécurité : la page n'exécute que ses propres scripts, ne parle qu'aux quatre services de carte, et refuse les cadres et les boutons « onclick= » venus d'ailleurs.
      Un nouveau service en ligne s'ajoute dans connect-src. Un bouton se branche avec addEventListener. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems; media-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://ovp.dresel.systems https://overpass.kumi.systems; media-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#141712">
@@ -107,7 +107,7 @@ h3{font-size:16px;margin:16px 0 6px}
 .panel.active{display:block}
 label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 button.primary,a.primary{background:#216846;color:#fff;border:0;border-radius:12px;padding:13px 16px;font-weight:700;text-align:center;display:block;text-decoration:none}
-button.secondary{background:var(--soft);color:var(--green);border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-weight:700}
+button.secondary,a.secondary{background:var(--soft);color:var(--green);border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-weight:700}
 button.danger{background:#fff1f0;color:var(--red);border:1px solid #f0c9c6;border-radius:14px;padding:14px;width:100%;text-align:left}
 .full{width:100%;margin-top:12px}
 .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
@@ -2281,24 +2281,45 @@ async function geocode(q){
   const d = await r.json();
   return d[0] ? {lat:+d[0].lat, lon:+d[0].lon, name:d[0].display_name} : null;
 }
+/* Des serveurs gratuits, tenus par une association ou par des particuliers : le premier qui répond suffit.
+   overpass-api.de est le plus rapide, mais il refuse les pages servies par vercel.app : là, on commence par le suivant.
+   ovp.dresel.systems a une base par partie du monde : la plus probable d'abord, puis ses voisines (hors de sa zone, il répond une liste vide). */
+function poiServers(lat, lon){
+  const zones = [["api",34,82,-32,66],["api-af",-36,38,-26,64],["api-as",-11,82,25,180],["api-ca",7,28,-93,-59],["api-sa",-57,14,-93,-32],["api-na",14,84,-180,-50],["api-oc",-50,21,110,180]]
+    .filter(([,a,b,c,d])=>lat>=a && lat<=b && lon>=c && lon<=d).map(z=>z[0]);
+  const une = lat<34 && lon>-26 ? (lon < (lat>12.5 ? 34.9+(29.5-lat)/2 : 52) ? "api-af" : "api-as")
+    : lon>-26 && lon<11.6 && lat < (lon<-1 ? 35.95 : 37.4) ? "api-af"
+    : (lon>35.6 && lat<37.2) || lon>45 ? "api-as"
+    : lon<-26 ? (lat>28 || (lat>14 && lon<-86) ? "api-na" : lat>7 && lon<-59 ? "api-ca" : "api-sa") : "api";
+  zones.sort((a,b)=>(b===une)-(a===une));
+  return [
+    ...(/\.vercel\.app$/.test(location.hostname) ? [] : [["https://overpass-api.de/api/interpreter", true]]),
+    ...zones.map(z=>["https://ovp.dresel.systems/"+z+"/interpreter", false]),
+    ["https://overpass.kumi.systems/api/interpreter", true]
+  ];
+}
+async function askPOI(url, q, get){
+  /* un serveur qui ne répond pas ne bloque pas l'écran : on l'abandonne au bout de 15 secondes */
+  const c = new AbortController(), t = setTimeout(()=>c.abort(), 15000), d = "data="+encodeURIComponent(q);
+  try {
+    const r = await fetch(get ? url+"?"+d : url, get ? {signal:c.signal} : {method:"POST", body:d, headers:{"Content-Type":"application/x-www-form-urlencoded"}, signal:c.signal});
+    const j = r.ok ? await r.json() : null;
+    return j && j.elements && !/error/i.test(j.remark||"") ? j.elements : null;
+  } finally { clearTimeout(t); }
+}
 async function findPOI(type, lat, lon, radius){
   const tags = {pharmacy:"amenity=pharmacy", doctor:"amenity=doctors", hospital:"amenity=hospital"};
   const q = `[out:json][timeout:25];nwr[${tags[type]}](around:${radius||3000},${(+lat).toFixed(3)},${(+lon).toFixed(3)});out center 30;`;
-  let d = null;
-  /* 4 tentatives : POST puis GET sur 2 miroirs — le GET passe là où des réseaux/proxys bloquent le POST */
-  for (const [url, method] of [
-    ["https://overpass-api.de/api/interpreter","POST"],
-    ["https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q),"GET"],
-    ["https://overpass.kumi.systems/api/interpreter","POST"],
-    ["https://overpass.kumi.systems/api/interpreter?data="+encodeURIComponent(q),"GET"]
-  ]){
-    try {
-      const r = await fetch(url, method==="POST" ? {method:"POST", body:"data="+encodeURIComponent(q)} : {method:"GET"});
-      if (r.ok){ const j = await r.json(); if (j && j.elements){ d = j; break; } }
-    } catch(e){}
+  let d = null, vide = false;
+  for (const [url, monde] of poiServers(+lat, +lon)){
+    let e = null;
+    try { e = await askPOI(url, q); }
+    catch(x){ if (x.name !== "AbortError") try { e = await askPOI(url, q, true); } catch(y){} } /* le GET passe là où des réseaux bloquent le POST */
+    if (e && e.length){ d = e; break; }
+    if (e){ vide = true; if (monde) break; }
   }
-  if (!d) throw new Error("overpass");
-  return (d.elements||[]).map(e=>{
+  if (!d && !vide) throw new Error("overpass");
+  return (d||[]).map(e=>{
     const la = e.lat ?? (e.center && e.center.lat), lo = e.lon ?? (e.center && e.center.lon);
     const name = (e.tags && (e.tags.name || e.tags["name:en"])) || (__o("(sans nom)","(no name)",LANG));
     const addr = [e.tags && e.tags["addr:housenumber"], e.tags && e.tags["addr:street"], e.tags && e.tags["addr:city"]].filter(Boolean).join(" ");
@@ -2355,11 +2376,12 @@ async function places(){
       /* Jamais d'impasse : lien direct vers la carte du type recherché, autour de la position connue */
       const nm = ({pharmacy:"pharmacy", doctor:"doctor", hospital:"hospital"})[type] || "pharmacy";
       const nmFr = ({pharmacy:"pharmacies", doctor:"médecins", hospital:"hôpitaux"})[type] || "pharmacies";
-      const around = pos ? `@${pos.lat},${pos.lon},15z` : "";
+      const ville = ((document.getElementById("place")||{}).value || "").trim();
+      const around = pos ? encodeURIComponent(nm)+`/@${(+pos.lat).toFixed(3)},${(+pos.lon).toFixed(3)},15z` : encodeURIComponent((nm+" "+ville).trim());
       er.innerHTML = (LANG==="fr"
         ? "⚠️ Recherche en ligne indisponible (connexion faible ou serveur occupé). Réessayez dans un instant, ou ouvrez directement la carte des "+nmFr+" autour de vous : "
         : "⚠️ Online search unavailable (weak connection or busy server). Try again shortly, or open the map directly: ")
-        + `<a href="https://www.google.com/maps/search/${encodeURIComponent(nm)}${around}" target="_blank" rel="noopener">Google Maps ▸</a>`;
+        + `<a href="https://www.google.com/maps/search/${around}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">Google Maps ▸</a>`;
     }
   }
 }
@@ -2395,7 +2417,7 @@ document.getElementById("btnLocate")?.addEventListener("click", ()=>{
     setLocateBtn(true);
     if (status) status.textContent = __o("GPS actif ! Choisissez 💊 / 🩺 / 🏥 puis « Rechercher ».","GPS active! Choose 💊 / 🩺 / 🏥 then “Search”.",LANG);
     const gp = document.getElementById("geoPos");
-    if (gp) gp.innerHTML = `<p class="notice">📍 ${lastPos.lat.toFixed(4)}, ${lastPos.lon.toFixed(4)} — <a href="https://www.openstreetmap.org/?mlat=${lastPos.lat}&mlon=${lastPos.lon}#map=16/${lastPos.lat}/${lastPos.lon}" target="_blank" rel="noopener">OpenStreetMap</a></p>`;
+    if (gp) gp.innerHTML = `<p class="notice">📍 ${lastPos.lat.toFixed(4)}, ${lastPos.lon.toFixed(4)} — <a href="https://www.openstreetmap.org/?mlat=${lastPos.lat}&mlon=${lastPos.lon}#map=16/${lastPos.lat}/${lastPos.lon}" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap</a></p>`;
   }, err=>{
     geoWatchId = null;
     setLocateBtn(false);

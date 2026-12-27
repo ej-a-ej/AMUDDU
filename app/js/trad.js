@@ -68,7 +68,12 @@ const Trad = {
   start() {
     return Trad.w || (Trad.w = Trad.engine().then((b) => new Promise((ok, no) => { const w = new Worker("js/moteur.js"); w.onmessage = (e) => { const d = e.data, f = Trad.wait.get(d.id); Trad.wait.delete(d.id); if (f) d.err ? f[1](new Error(d.err)) : f[0](d); }; w.onerror = (e) => { Trad.wait.forEach((f) => f[1](new Error(e.message))); Trad.wait.clear(); Trad.w = null; no(e); }; const id = ++Trad.id; Trad.wait.set(id, [() => ok(w), no]); w.postMessage({ id, wasm: b }, [b]); })).catch((e) => { Trad.w = null; throw e; }));
   },
-  async run(route, text) { const w = await Trad.start(), id = ++Trad.id; return new Promise((ok, no) => { Trad.wait.set(id, [(d) => ok(d.text), no]); w.postMessage({ id, text, route: route.map(Trad.base), cache: Trad.CACHE }); }); },
+  /* « chambre n° 12 » : écrit en entier, sinon il passe par l'anglais « No. 12 » et devient « chambre non 12 » */
+  num: { fr: "numéro", es: "número", pt: "número", it: "numero" },
+  async run(route, text) {
+    /* « no 12 » veut aussi dire numéro en français ; en espagnol c'est « pas 12 », en portugais « au 12 » : là, seulement « nº » */
+    const f = route[0].slice(0, 2), s = Trad.num[f]; if (s) text = text.replace(f === "fr" ? /(^|[^\p{L}])n(?:\s?[°º]|o)s?\.?\s?(?=\d)/giu : /(^|[^\p{L}])n\.?\s?[°º]s?\.?\s?(?=\d)/giu, `$1${s} `);
+    const w = await Trad.start(), id = ++Trad.id; return new Promise((ok, no) => { Trad.wait.set(id, [(d) => ok(d.text), no]); w.postMessage({ id, text, route: route.map(Trad.base), cache: Trad.CACHE }); }); },
   stop() { Trad.w && Trad.w.then((w) => w.terminate(), () => {}); Trad.w = null; Trad.wait.clear(); },
   /* l'écran se ferme : les modèles quittent la mémoire, ils restent sur le téléphone */
   rest() { clearTimeout(Trad.t); Trad.t = setTimeout(Trad.stop, 20000); },

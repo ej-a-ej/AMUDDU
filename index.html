@@ -692,7 +692,8 @@ const CF_VOUS={'Choisis trois ou quatre mots faciles à retenir. Les majuscules 
 'Code oublié = sauvegarde perdue. Écris-le sur un papier, gardé chez toi.':'Code oublié = sauvegarde perdue. Écrivez-le sur un papier, gardé chez vous.',
 'Ce dossier fermé est abîmé. Reprends une sauvegarde.':'Ce dossier fermé est abîmé. Reprenez une sauvegarde.',
 'Cherche le papier où tu l’as écrit. Essaie aussi avec et sans les accents.':'Cherchez le papier où vous l’avez écrit. Essayez aussi avec et sans les accents.'};
-const cfNotesAppli=()=>[cfT('Pour les secours : le SOS reste sans code. Mais ne fermez pas un dossier dont on aura besoin si vous êtes perdu ou malade (hôtel, allergies, numéros).','For emergencies: SOS stays without a code. But do not lock a folder others will need if you are lost or ill (hotel, allergies, numbers).')];
+const cfNotesAppli=()=>[cfT('Ce dossier ne s’ouvre que dans AMUDDU, avec ce code. Pour protéger d’autres fichiers, sur une clé USB ou un ordinateur, prenez un outil fait pour ça, par exemple Cryptomator (cryptomator.org), gratuit sur ordinateur.','This folder only opens in AMUDDU, with this code. To protect other files, on a USB stick or a computer, use a tool made for that, for example Cryptomator (cryptomator.org), free on computers.'),
+  cfT('Pour les secours : le SOS reste sans code. Mais ne fermez pas un dossier dont on aura besoin si vous êtes perdu ou malade (hôtel, allergies, numéros).','For emergencies: SOS stays without a code. But do not lock a folder others will need if you are lost or ill (hotel, allergies, numbers).')];
 const cfListe=()=>CARD.folders,cfEcrire=()=>cardSave(),cfRefaire=()=>renderFolders();
 const cfNom=f=>f.name||(f.type==='other'&&f.custom)||cardTypeLabel(f.type);
 const cfPrendre=f=>({notes:f.notes||'',lat:f.lat||'',lon:f.lon||'',numbers:f.numbers||[],photos:f.photos||[]});
@@ -789,7 +790,8 @@ function cfFenetre({titre,notes=[],champs=0,ok,oubli,refus,sans,nom}){return new
     go.disabled=true;const t=go.textContent;go.textContent='⏳';
     try{await refus(c);fin({code:true})}catch(x){go.disabled=false;go.textContent=t;const m=String(x&&x.message);
       err.textContent=champs===2?cfT('Impossible de fermer ce dossier. Rien n’a été changé.','Could not lock this folder. Nothing was changed.'):m==='abime'?cfT('Ce dossier fermé est abîmé. Reprends une sauvegarde.','This locked folder is damaged. Restore a backup.'):cfT('Ce n’est pas le bon code.','That is not the right code.');if(ins[0])ins[0].select()}};
-  addEventListener('keydown',k,true);w.append(b);document.body.append(w);(ins[0]||go).focus()})}
+  addEventListener('keydown',k,true);w.append(b);document.body.append(w);
+  if(champs===2){const h=b.querySelector('h3');h.tabIndex=-1;h.style.outline='none';h.focus()}else(ins[0]||go).focus()})}   // un code à créer : on lit d'abord, la fenêtre s'ouvre en haut
 {const st=document.createElement('style');st.textContent='.cfw{position:fixed;inset:0;z-index:9999;background:#000a;display:grid;place-items:center;padding:14px;overflow:auto}.cfb{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:470px;font-size:17px;line-height:1.45;text-align:start}.cfb h3{margin:0 0 10px;font-size:21px}.cfb ul{margin:0 0 12px;padding-inline-start:20px}.cfb li{margin:6px 0}.cfb label{display:block;margin:10px 0 4px;font-weight:700}.cfb input[type=password],.cfb input[type=text]{width:100%;box-sizing:border-box;font-size:18px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}.cfb .cfl{font-weight:400;min-height:32px}.cfb .cfl input{width:20px;height:20px;vertical-align:middle}.cferr{min-height:1.4em;margin:8px 0;font-weight:700}.cfr{display:flex;flex-wrap:wrap;gap:10px}.cfr button{min-height:48px;padding:8px 18px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}.cfr .cfo{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}.cfferme{padding:18px;text-align:center}.cfferme p{margin:6px 0 14px}';document.head.append(st)}
 const cfNotes=()=>[
   cfT('Le code est facultatif. Sans code, ce dossier reste comme avant.','The code is optional. Without one, this folder stays as it was.'),
@@ -818,7 +820,7 @@ async function cfDemander(){
   if(!cfDispo())return{};let code='';const nom={v:''};
   const r=await cfFenetre({nom,titre:cfT('Protéger cette sauvegarde avec un code ?','Protect this backup with a code?'),notes:[
     cfT('C’est facultatif. Sans code, toute personne qui trouve ce fichier peut lire les dossiers qui n’ont pas de cadenas.','This is optional. Without a code, anyone who finds this file can read the folders that have no lock.'),
-    cfT('Avec un code, le fichier entier est illisible, même les noms des dossiers.','With a code, the whole file is unreadable, even the folder names.'),
+    cfT('Avec un code, le fichier entier est illisible, même les noms des dossiers. Il ne s’ouvre que dans AMUDDU ou dans TOTONOERU, avec ce code.','With a code, the whole file is unreadable, even the folder names. It only opens in AMUDDU or in TOTONOERU, with this code.'),
     cfT('Code oublié = sauvegarde perdue. Écris-le sur un papier, gardé chez toi.','Forgotten code = lost backup. Write it on paper and keep it at home.')],
     champs:2,ok:cfT('Avec ce code','With this code'),sans:cfT('Sans code','Without a code'),refus:async c=>{code=c}});
   return r==='sans'?{nom:nom.v}:r?{code,nom:nom.v}:null}

@@ -171,6 +171,8 @@ button.danger{background:#fff1f0;color:var(--red);border:1px solid #f0c9c6;borde
 .folder-num select{width:auto;max-width:110px;padding:8px}
 .folder-num button{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--card);font-weight:700}
 .folder-num button.sms{color:#17251e}
+.sos-rang{flex:none;width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;margin-inline-end:4px}
+.folder-num .sos-monte,.folder-num [data-sosdel]{min-width:44px;min-height:44px}
 .folder-num button.wa{color:#128C7E}
 .folder-actions .mini{max-width:44px;flex:0 0 auto;min-width:44px;background:var(--card);color:var(--green);border:1px solid var(--line);border-radius:10px;padding:9px 0;font-weight:700}
 .folder-actions .mini.on{background:var(--green);color:#fff;border-color:var(--green)}
@@ -2450,6 +2452,12 @@ document.getElementById("country")?.addEventListener("change", renderEmergency);
 document.getElementById("searchPlace")?.addEventListener("click", places);
 
 /* ===== SOS : 3 appuis = envoi de la position par SMS ===== */
+/* l'ordre des numéros : le premier de la liste est celui dont le message s'ouvre tout seul */
+const SOS_ORDRE = { fr:"Le message s’ouvre d’abord pour le numéro 1. ⬆ fait passer quelqu’un avant.", en:"The message opens for number 1 first. ⬆ moves someone up.", es:"El mensaje se abre primero para el número 1. Con ⬆, la persona sube un puesto.",
+  pt:"A mensagem abre primeiro para o número 1. Com ⬆, a pessoa sobe uma posição.", de:"Die Nachricht öffnet sich zuerst für Nummer 1. Mit ⬆ rückt jemand nach vorn.", tr:"Mesaj önce 1 numara için açılır. ⬆ kişiyi bir sıra öne alır.",
+  ar:"تُفتح الرسالة أولًا للرقم 1. ⬆ يقدّم الشخص مرتبة واحدة.", fa:"پیام اول برای شماره 1 باز می‌شود. ⬆ آن شخص را یک پله جلو می‌برد.", ur:"پیغام پہلے نمبر 1 کے لیے کھلتا ہے۔ ⬆ سے وہ شخص ایک درجہ اوپر آتا ہے۔",
+  ru:"Сообщение сначала открывается для номера 1. ⬆ поднимает человека на одно место.", zh:"短信会先为 1 号联系人打开。⬆ 可把某人往前移一位。", ja:"メッセージはまず1番の人に開きます。⬆ で順番を一つ上げます。",
+  sw:"Ujumbe hufunguliwa kwanza kwa namba 1. ⬆ humsogeza mtu mbele nafasi moja.", am:"መልእክቱ መጀመሪያ ለቁጥር 1 ይከፈታል። ⬆ ሰውን አንድ ደረጃ ወደ ፊት ያሳልፋል።" };
 function sosNums(){
   try { return JSON.parse(localStorage.getItem("mt-sos-nums")||"[]"); } catch(e){ return []; }
 }
@@ -2459,7 +2467,7 @@ function renderSosNums(){
   const list = sosNums();
   let names = {}; try { names = JSON.parse(localStorage.getItem("k2-sos-names")||"{}"); } catch(e){}
   box.innerHTML = list.length
-    ? list.map((n,i)=>`<div class="folder-num"><span style="flex:1">${names[n] ? "<b>"+esc(names[n])+"</b> · " : ""}${esc(n)}</span><button type="button" class="del" data-sosdel="${i}">✕</button></div>`).join("")
+    ? list.map((n,i)=>`<div class="folder-num"><b class="sos-rang">${i+1}</b><span style="flex:1">${names[n] ? "<b>"+esc(names[n])+"</b> · " : ""}<bdi dir="ltr">${esc(n)}</bdi></span>${i ? `<button type="button" class="sos-monte" data-sosup="${i}" aria-label="⬆ ${esc(names[n] || n)}">⬆</button>` : ""}<button type="button" class="del" data-sosdel="${i}">✕</button></div>`).join("") + (list.length > 1 ? `<p class="notice" style="margin:8px 0">${esc(SOS_ORDRE[LANG] || SOS_ORDRE.en)}</p>` : "")
     : `<p class="notice">${esc(t("help.sosEmpty"))}</p>`;
   const [appel, lieu] = sosTexte();
   box.insertAdjacentHTML("beforeend", `<p class="notice" style="margin:8px 0">✉️ <span>${esc(appel)}</span> <span>${esc(lieu)}</span> …</p>`);
@@ -2477,9 +2485,10 @@ document.getElementById("sosAdd")?.addEventListener("click", ()=>{
   renderSosNums();
 });
 document.getElementById("sosNums")?.addEventListener("click", e=>{
-  const b = e.target.closest("[data-sosdel]");
-  if (!b) return;
+  const m = e.target.closest("[data-sosup]"), b = e.target.closest("[data-sosdel]");
+  if (!b && !m) return;
   const list = sosNums();
+  if (m){ const i = +m.dataset.sosup; [list[i-1], list[i]] = [list[i], list[i-1]]; mtEcrire("mt-sos-nums", ()=>JSON.stringify(list)); renderSosNums(); document.querySelector(`[data-sosup="${i-1}"]`)?.focus(); return; }
   list.splice(+b.dataset.sosdel, 1);
   mtEcrire("mt-sos-nums", ()=>JSON.stringify(list));
   renderSosNums();
